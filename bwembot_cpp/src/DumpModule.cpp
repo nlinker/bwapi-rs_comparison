@@ -30,14 +30,23 @@ void DumpModule::onStart()
     map.FindBasesForStartingLocations();
 
     // The layout of the own race, the preset wall and the blocks: the same
-    // order the port runs in.
+    // order the port runs in. A degenerate map (no bases) has no starting
+    // main: upstream BWEB's createXXXWall and findStartBlocks null-deref
+    // their station there, the port skips them instead - skip both the
+    // same way.
     Map::onStart();
     Stations::findStations();
-    const BWAPI::Race race = BWAPI::Broodwar->self()->getRace();
-    if (race == BWAPI::Races::Terran)       Walls::createTerranWall();
-    else if (race == BWAPI::Races::Protoss) Walls::createProtossWall();
-    else                                    Walls::createZergWall();
-    Blocks::findBlocks();
+    if (Stations::getStartingMain() != nullptr)
+    {
+        const BWAPI::Race race = BWAPI::Broodwar->self()->getRace();
+        if (Stations::getStartingNatural() != nullptr)
+        {
+            if (race == BWAPI::Races::Terran)       Walls::createTerranWall();
+            else if (race == BWAPI::Races::Protoss) Walls::createProtossWall();
+            else                                    Walls::createZergWall();
+        }
+        Blocks::findBlocks();
+    }
 
     BWAPI::Broodwar->setLocalSpeed(0);
     BWAPI::Broodwar->setFrameSkip(0);
