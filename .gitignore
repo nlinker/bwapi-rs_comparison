@@ -26,6 +26,9 @@ bwembot_cpp/Release/
 fapbot_cpp/Release/
 msvc_sort_cpp/Release/
 bwapi/include/output.txt
+*.tlog
+*.lastbuildstate
+*.dll.recipe
 *.dll
 *.exe
 *.obj
