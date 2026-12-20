@@ -216,7 +216,18 @@ void MapImpl::DecideSeasOrLakes()
 
 void MapImpl::InitializeNeutrals(BWAPI::Game *game)
 {
-	for (auto n : game->getStaticNeutralUnits())
+	// The game serves the static neutrals from an unordered_set, so the
+	// raw order varies between processes, while the base assignment below
+	// is order-sensitive where two resources share a tile (Sparkle has a
+	// geyser pair on one tile). The canonical order of the port fixtures:
+	// by initial tile, the type as the tie-break.
+	vector<BWAPI::Unit> neutrals(game->getStaticNeutralUnits().begin(), game->getStaticNeutralUnits().end());
+	sort(neutrals.begin(), neutrals.end(), [](const BWAPI::Unit a, const BWAPI::Unit b) {
+		if (a->getInitialTilePosition() != b->getInitialTilePosition())
+			return a->getInitialTilePosition() < b->getInitialTilePosition();
+		return a->getType() < b->getType();
+	});
+	for (auto n : neutrals)
 		if (n->getType().isBuilding())
 		{
 			if (n->getType().isMineralField())

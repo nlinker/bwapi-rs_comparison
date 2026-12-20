@@ -126,8 +126,32 @@ void DumpModule::dump() const
             << "\n";
     }
 
-    auto & blocks = Blocks::getBlocks();
-    out << "blocks " << blocks.size() << "\n";
+    // The choke log in the format of testbot's testbot-chokes.log: choke
+    // geometry compared live against the port
+    {
+        std::ofstream chokes("bwapi-data/bwembot-chokes.log", std::ios::binary);
+        std::set<int> seen;
+        for (const auto & area : BWEM::Map::Instance().Areas())
+            for (const auto choke : area.ChokePoints())
+            {
+                if (!seen.insert(choke->Index()).second) continue;
+                std::string alt;
+                for (const auto w : choke->Geometry())
+                {
+                    if (!alt.empty()) alt += ",";
+                    alt += std::to_string(BWEM::Map::Instance().GetMiniTile(w, BWEM::utils::check_t::no_check).Altitude());
+                }
+                chokes << "choke #" << choke->Index()
+                       << " areas " << choke->GetAreas().first << "," << choke->GetAreas().second
+                       << " ends " << choke->Pos(choke->end1).x << "," << choke->Pos(choke->end1).y
+                       << " " << choke->Pos(choke->end2).x << "," << choke->Pos(choke->end2).y
+                       << " center " << choke->Center().x << "," << choke->Center().y
+                       << " geom " << choke->Geometry().size()
+                       << " alt " << alt << "\n";
+            }
+    }
+
+    auto & blocks = Blocks::getBlocks();    out << "blocks " << blocks.size() << "\n";
     for (auto & block : blocks)
     {
         out << tile(block.getTilePosition())
