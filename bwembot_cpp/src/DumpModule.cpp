@@ -30,23 +30,24 @@ void DumpModule::onStart()
     map.FindBasesForStartingLocations();
 
     // The layout of the own race, the preset wall and the blocks: the same
-    // order the port runs in. A degenerate map (no bases) has no starting
-    // main: upstream BWEB's createXXXWall and findStartBlocks null-deref
-    // their station there, the port skips them instead - skip both the
+    // order the port runs in. Upstream BWEB null-derefs its stations on
+    // degenerate maps: no starting main (no bases at all), no natural, a
+    // station without a chokepoint (islands, resource-only maps). The port
+    // skips the wall and the blocks in all these cases - skip both the
     // same way.
     Map::onStart();
     Stations::findStations();
-    if (Stations::getStartingMain() != nullptr)
+    const BWEB::Station * natural = Stations::getStartingNatural();
+    if (natural != nullptr && natural->getChokepoint() != nullptr)
     {
         const BWAPI::Race race = BWAPI::Broodwar->self()->getRace();
-        if (Stations::getStartingNatural() != nullptr)
-        {
-            if (race == BWAPI::Races::Terran)       Walls::createTerranWall();
-            else if (race == BWAPI::Races::Protoss) Walls::createProtossWall();
-            else                                    Walls::createZergWall();
-        }
-        Blocks::findBlocks();
+        if (race == BWAPI::Races::Terran)       Walls::createTerranWall();
+        else if (race == BWAPI::Races::Protoss) Walls::createProtossWall();
+        else                                    Walls::createZergWall();
     }
+    const BWEB::Station * main = Stations::getStartingMain();
+    if (main != nullptr && main->getChokepoint() != nullptr)
+        Blocks::findBlocks();
 
     BWAPI::Broodwar->setLocalSpeed(0);
     BWAPI::Broodwar->setFrameSkip(0);
