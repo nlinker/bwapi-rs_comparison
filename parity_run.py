@@ -28,7 +28,7 @@ from pathlib import Path
 COMPARISON = Path(__file__).resolve().parent
 SCBW = Path(r"D:\scai\scbw")
 MAPS_ROOT = SCBW / "maps" / "allmaps"
-BWAPI_DLL = SCBW / "bwapi-data" / "BWAPI.dll"
+BWAPI_DLL = COMPARISON / "testbot01" / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
 OUT_DIR = COMPARISON / "maps"
 WORKERS_ROOT = COMPARISON
