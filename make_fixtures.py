@@ -1,15 +1,9 @@
 """Builds a fixture tree in the layout of bwapi-rs/crates/sdk/tests/data
 from a filled parity results tree: for every map, the three race dumps of
-the chosen bot (their "map" line rewritten to the group-qualified name,
-as the fixture answers have it), plus input.txt, bwem.txt and bweb.txt
-copied from the existing fixture tree (the live game cannot regenerate
-them offline).
-
-The live dumps carry no "used/reserved/placeable/searches" hash blocks:
-those are computed by the sdk test harness from input.txt. To complete a
-tree the harness writes answers itself:
-
-    TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk
+the chosen bot (they carry the full fixture-answer format, including the
+"used/reserved/placeable/searches" hash blocks), plus input.txt, bwem.txt
+and bweb.txt copied from the existing fixture tree (the live game cannot
+regenerate them offline).
 
     python make_fixtures.py bwembot                   # from maps/ to data/
     python make_fixtures.py testbot --out data_testbot
@@ -27,37 +21,6 @@ DATA = BWAPI_RS / "crates" / "sdk" / "tests" / "data"
 
 MAPS = COMPARISON / "maps"
 RACES = ("zerg", "terran", "protoss")
-# the game tree, to recover each map's file name (with suffix) for the
-# "map <group>/<name>.scx" line the live dumps write without the group
-SCBW = Path(r"D:\scai\scbw")
-
-
-def map_file(rel: Path) -> Path | None:
-    """The map file of a results entry, as under maps/allmaps."""
-    allmaps = SCBW / "maps" / "allmaps"
-    if (allmaps / rel).with_suffix(".scx").is_file():
-        return rel.with_suffix(".scx")
-    if (allmaps / rel).with_suffix(".scm").is_file():
-        return rel.with_suffix(".scm")
-    for cand in allmaps.glob(f"{rel.as_posix()}.*"):
-        return cand.relative_to(allmaps)
-    return None
-
-
-def rewrite_map_line(text: str, rel: Path) -> str:
-    """Give the dump's "map" line its group-qualified name, as the fixture
-    answers have it (their input.txt records the path under allmaps)."""
-    name = map_file(rel)
-    if name is None:
-        return text
-    lines = text.splitlines(keepends=True)
-    for i, line in enumerate(lines):
-        if line.startswith("map "):
-            lines[i] = f"map {name.as_posix()}\n"
-            break
-    return "".join(lines)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bot", choices=("bwembot", "testbot"),
@@ -94,9 +57,7 @@ def main() -> int:
         for race in RACES:
             src_dump = map_dir / f"{args.bot}-{race}" / f"bweb.{race}.txt"
             if src_dump.is_file():
-                text = src_dump.read_text(encoding="utf-8", errors="replace")
-                (dst / f"bweb.{race}.txt").write_text(
-                    rewrite_map_line(text, rel), encoding="utf-8", newline="\n")
+                shutil.copy2(src_dump, dst / f"bweb.{race}.txt")
                 copied += 1
             else:
                 missing_dump += 1

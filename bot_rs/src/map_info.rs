@@ -437,6 +437,29 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
             answer_hash(values.into_iter())
         ));
     }
+    // The walkability the searches run on, race independent: the two unit
+    // types of the searches, as a side file for bot-vs-bot comparison (the
+    // race dump keeps to what the fixture answers have).
+    let mut walk = String::new();
+    for ty in [UnitType::ZERG_ZERGLING, UnitType::PROTOSS_DRAGOON] {
+        for y in 0..map_size.y {
+            let row: String = (0..map_size.x)
+                .map(|x| {
+                    if layout.is_walkable(TilePosition::new(x, y), ty) {
+                        '1'
+                    } else {
+                        '0'
+                    }
+                })
+                .collect();
+            walk.push_str(&format!("row {} {y} {row}\n", ty.id()));
+        }
+        grid_line(&mut walk, &format!("walkable {}", ty.id()), &|t| {
+            i64::from(layout.is_walkable(t, ty))
+        });
+    }
+    let _ = std::fs::write(crate::paths::data_path("walk.txt"), walk);
+
     let _ = std::fs::write(crate::paths::data_path(&format!("bweb.{race_name}.txt")), text);
 }
 

@@ -248,6 +248,33 @@ void DumpModule::dump() const
         gridLine(out, "placeable " + std::to_string(type.getID()), values);
     }
 
+    // The walkability the searches run on, race independent: the two unit
+    // types of the searches, as a side file for bot-vs-bot comparison (the
+    // race dump keeps to what the fixture answers have).
+    {
+        std::ofstream walk("bwapi-data/walk.txt", std::ios::binary);
+        const BWAPI::UnitType walkTypes[] = {
+            BWAPI::UnitTypes::Zerg_Zergling, BWAPI::UnitTypes::Protoss_Dragoon,
+        };
+        for (const BWAPI::UnitType type : walkTypes)
+        {
+            std::vector<long long> values;
+            values.reserve(static_cast<size_t>(gridW) * gridH);
+            for (int y = 0; y < gridH; ++y)
+            {
+                std::string row;
+                for (int x = 0; x < gridW; ++x)
+                {
+                    const bool walkableCell = Map::isWalkable(BWAPI::TilePosition(x, y), type);
+                    values.push_back(walkableCell ? 1 : 0);
+                    row.push_back(walkableCell ? '1' : '0');
+                }
+                walk << "row " << type.getID() << " " << y << " " << row << "\n";
+            }
+            gridLine(walk, "walkable " + std::to_string(type.getID()), values);
+        }
+    }
+
     const Station * mainStation = Stations::getStartingMain();
     const Station * naturalStation = Stations::getStartingNatural();
     out << "starting_main "

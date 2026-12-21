@@ -44,14 +44,14 @@ BOTS = {
         "dll": "testbot.dll",
         "source": COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc"
         / "release" / "testbot.dll",
-        "artifacts": ["map-overlay.png", "map-overlay-area.png"],
+        "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same
     # overlay PNGs (DRAW_MAP_OVERLAYS)
     "bwembot": {
         "dll": "bwembot_cpp.dll",
         "source": COMPARISON / "bot_cpp" / "Release" / "bwembot_cpp.dll",
-        "artifacts": ["map-overlay.png", "map-overlay-area.png"],
+        "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
     },
 }
 RACES = {"zerg": "Z", "terran": "T", "protoss": "P"}
