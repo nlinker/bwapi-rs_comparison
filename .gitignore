@@ -23,6 +23,7 @@ testbot01/maps/
 
 # C++ build artifacts
 bwembot_cpp/Release/
+testbot_rs/target/
 fapbot_cpp/Release/
 msvc_sort_cpp/Release/
 bwapi/include/output.txt

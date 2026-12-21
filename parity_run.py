@@ -38,7 +38,8 @@ BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
     "testbot": {
         "dll": "testbot.dll",
-        "source": Path(r"D:\scai\testbot-rs\bw_stuff\bwapi-data\ai\testbot.dll"),
+        "source": COMPARISON / "testbot_rs" / "target" / "i686-pc-windows-msvc"
+        / "release" / "testbot.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png"],
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same

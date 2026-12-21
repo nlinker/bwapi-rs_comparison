@@ -1,0 +1,22 @@
+[package]
+name = "testbot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "SC:BW zerg test bot on bwapi-rs inspired by ZZZKBot"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[build-dependencies]
+time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
+
+[dependencies]
+bwapi = { path = "../../bwapi-rs/crates/bwapi" }
+bwapi-sdk = { path = "../../bwapi-rs/crates/sdk" }
+png = "0.18.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_LibraryLoader"] }
