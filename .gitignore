@@ -5,6 +5,9 @@ __pycache__/
 # results and debug output
 maps/
 ttd/
+data_bwembot/
+data_testbot/
+data/
 
 # worker instances: testbot01 is the template, the rest are generated
 testbot0[2-9]/

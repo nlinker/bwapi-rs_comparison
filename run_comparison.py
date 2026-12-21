@@ -25,12 +25,14 @@ import sys
 import time
 from pathlib import Path
 
-SCBW = Path(r"D:\scai\scbw")
+COMPARISON = Path(__file__).resolve().parent
+# portable: override per host (docker, CI), the defaults are the D:\scai layout
+SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 INI = SCBW / "bwapi-data" / "bwapi.ini"
 MAPS_DIR = SCBW / "maps" / "sscai"
 AI_DIR = SCBW / "bwapi-data" / "ai"
-OUT_DIR = Path(r"D:\scai\comparison\maps")
-TESTBOT_DLL = Path(r"D:\scai\testbot-rs\bw_stuff\bwapi-data\ai\testbot.dll")
+OUT_DIR = COMPARISON / "maps"
+TESTBOT_DLL = COMPARISON / "testbot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "testbot.dll"
 MICROWAVE_CONFIG = AI_DIR / "Microwave_Config.json"
 
 # dll name in bwapi-data/ai, where a fresh copy comes from (if any).
@@ -128,8 +130,16 @@ def compare(filter: str) -> int:
     """Diffs every collected bweb dump against the bwembot reference (the
     pristine upstream BWEB v1.17 dump bot). Newlines are normalized."""
     problems = 0
-    for map_dir in sorted(OUT_DIR.iterdir()) if OUT_DIR.is_dir() else []:
-        if not map_dir.is_dir() or filter.lower() not in map_dir.name.lower():
+    if not OUT_DIR.is_dir():
+        return 0
+    # map dirs can sit in thematic subdirs, as the sdk test fixtures do
+    map_dirs = [
+        d for d in sorted(OUT_DIR.rglob("*"))
+        if d.is_dir() and any((d / f"bwembot-{race}").is_dir() for race in RACES)
+    ]
+    for map_dir in map_dirs:
+        shown = map_dir.relative_to(OUT_DIR).as_posix()
+        if filter.lower() not in shown.lower():
             continue
         for race in RACES:
             reference = map_dir / f"bwembot-{race}" / f"bweb.{race}.txt"
@@ -144,12 +154,12 @@ def compare(filter: str) -> int:
                     continue
                 a = dump.read_text(encoding="utf-8", errors="replace").splitlines()
                 if a == b:
-                    print(f"OK    {map_dir.name}/{race} {bot}")
+                    print(f"OK    {shown}/{race} {bot}")
                     continue
                 problems += 1
                 diff = [line for line in difflib.unified_diff(a, b, bot, "bwembot", lineterm="", n=0)]
                 differing = sum(1 for line in diff if line[:1] in "+-" and line[:3] not in ("+++", "---"))
-                print(f"DIFF  {map_dir.name}/{race} {bot}: {differing} differing lines")
+                print(f"DIFF  {shown}/{race} {bot}: {differing} differing lines")
                 for line in diff[2:12]:
                     print("   ", line)
     return problems

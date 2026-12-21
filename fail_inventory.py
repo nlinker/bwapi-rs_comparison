@@ -5,19 +5,18 @@ from pathlib import Path
 MAPS = Path(__file__).resolve().parent / "maps"
 
 fails = []
-for map_dir in sorted(MAPS.iterdir()):
-    if not map_dir.is_dir():
+# map dirs can sit in thematic subdirs, as the sdk test fixtures do
+for combo in sorted(MAPS.rglob("*")):
+    meta_file = combo / "meta.json"
+    if not combo.is_dir() or not meta_file.is_file():
         continue
-    for combo in sorted(map_dir.iterdir()):
-        meta_file = combo / "meta.json"
-        if not meta_file.is_file():
-            continue
-        meta = json.loads(meta_file.read_text(encoding="utf-8"))
-        if meta.get("exit") == 0:
-            continue
-        race = combo.name.rsplit("-", 1)[1]
-        has_dump = (combo / f"bweb.{race}.txt").is_file()
-        fails.append((map_dir.name, combo.name, meta.get("exit"), has_dump))
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    if meta.get("exit") == 0:
+        continue
+    race = combo.name.rsplit("-", 1)[1]
+    has_dump = (combo / f"bweb.{race}.txt").is_file()
+    fails.append((combo.parent.relative_to(MAPS).as_posix(), combo.name,
+                  meta.get("exit"), has_dump))
 
 print(f"total failed: {len(fails)}")
 before = [f for f in fails if not f[3]]

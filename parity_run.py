@@ -1,7 +1,8 @@
-"""Parallel parity gauntlet: every map in scbw/maps/allmaps, as every
+"""Parallel parity gauntlet: every map in SCBW_DIR/maps/allmaps, as every
 race, with every parity bot (testbot = the Rust port, bwemb_cpp = the
 pristine C++ BWEM+BWEB dump bot), one headless --single match per combo,
-N workers in parallel.
+N workers in parallel. The map set mirrors bwapi-rs/maps automatically
+(sync_maps.py) before the run starts.
 
     python parity_run.py                  # all combos, 8 workers
     python parity_run.py -w 16            # all combos, 16 workers
@@ -26,7 +27,10 @@ import time
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-SCBW = Path(r"D:\scai\scbw")
+# portable: override per host (docker, CI), the defaults are the D:\scai layout.
+# The maps live with the game, under SCBW_DIR/maps/allmaps; sync_maps.py
+# mirrors bwapi-rs/maps (the canonical repo copy) into them.
+SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 MAPS_ROOT = SCBW / "maps" / "allmaps"
 BWAPI_DLL = COMPARISON / "testbot01" / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
@@ -66,14 +70,10 @@ def say(message: str) -> None:
 
 
 def map_names(maps: list[Path]) -> dict[Path, str]:
-    """Result directory per map: the stem, disambiguated with the parent
-    directory name when two maps share a stem."""
-    counts: dict[str, int] = {}
-    for path in maps:
-        counts[path.stem] = counts.get(path.stem, 0) + 1
+    """Result directory per map: its path under allmaps without the suffix,
+    so maps/ mirrors the thematic layout of the sdk test fixtures."""
     return {
-        path: path.stem if counts[path.stem] == 1
-        else f"{path.parent.name}_{path.stem}"
+        path: path.relative_to(MAPS_ROOT).with_suffix("").as_posix()
         for path in maps
     }
 
@@ -195,6 +195,13 @@ def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
 
 def main() -> int:
     global MAX_FRAMES
+
+    # the gauntlet runs on the game tree's copy of the maps: mirror the
+    # canonical bwapi-rs/maps into it first
+    import sync_maps
+    if sync_maps.main([]):
+        return 1
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filter", nargs="?", default="",
                         help="substring of the map path")
