@@ -1,6 +1,11 @@
 //! The BWEM map analysis and its overlay.
 
-use std::{collections::HashSet, fs::File, io::BufWriter, path::Path};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs::File,
+    io::BufWriter,
+    path::Path,
+};
 
 use bwapi::{Color, Context, Position, Race, TextSize, TilePosition, UnitType, WalkPosition};
 use bwapi_sdk::{
@@ -244,15 +249,19 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
 
     let input = adapter::map_input(cx);
     let mut layout = bweb::Layout::new(map, &input);
+    let after_start = layout.clone();
     let stations = bweb::Stations::analyze(map, &mut layout, me.start_location(), race);
+    let after_stations = layout.clone();
     let enemy = game.enemy().map_or(Race::NONE, |enemy| enemy.race());
     let mut walls = bweb::Walls::new(map);
     if let Ok(spec) = bweb::WallSpec::natural(race, enemy, map, &stations) {
         let state = adapter::start_state(cx);
         let _ = walls.build(map, &mut layout, &stations, &state, &spec);
     }
+    let after_wall = layout.clone();
     let state = adapter::start_state(cx);
     let blocks = bweb::Blocks::find(map, &mut layout, &stations, race, &state);
+    let snapshots = [&after_start, &after_stations, &after_wall, &layout];
 
     let tile = |t: TilePosition| format!("{},{}", t.x, t.y);
     fn tiles(list: impl IntoIterator<Item = TilePosition>) -> String {
@@ -282,10 +291,46 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
 
     let mut text = String::new();
     text.push_str("answers bweb 1\n");
-    let map_file = game.map_file_name().into_bytes();
-    let map_name = String::from_utf8_lossy(&map_file);
+    let map_name = std::env::var("PARITY_MAP").unwrap_or_else(|_| {
+        let map_file = game.map_file_name().into_bytes();
+        String::from_utf8_lossy(&map_file).into_owned()
+    });
     text.push_str(&format!("map {map_name}\n"));
     text.push_str(&format!("race {}\n", race.id()));
+
+    // The grids of the fixture answers: the used and reserved tiles after
+    // the blocks and at each stage before, then placement.
+    let grid_line = |text: &mut String, name: &str, set: &dyn Fn(TilePosition) -> i64| {
+        let values: Vec<i64> = (0..map_size.y)
+            .flat_map(|y| (0..map_size.x).map(move |x| TilePosition::new(x, y)))
+            .map(set)
+            .collect();
+        let count = values.iter().filter(|&&v| v != 0).count();
+        text.push_str(&format!(
+            "{name} {count} {}\n",
+            answer_hash(values.into_iter())
+        ));
+    };
+    let used_line = |text: &mut String, name: &str, snapshot: &bweb::Layout| {
+        grid_line(text, name, &|t| {
+            i64::from(snapshot.used_by(t, 1, 1).map_or(-1, UnitType::id) + 1)
+        });
+    };
+    let reserved_line = |text: &mut String, name: &str, snapshot: &bweb::Layout| {
+        grid_line(text, name, &|t| i64::from(snapshot.is_reserved(t, 1, 1)));
+    };
+    used_line(&mut text, "used", snapshots[3]);
+    reserved_line(&mut text, "reserved", snapshots[3]);
+    for (stage, snapshot) in snapshots[..3].iter().enumerate() {
+        used_line(&mut text, &format!("used at stage {stage}"), snapshot);
+        reserved_line(&mut text, &format!("reserved at stage {stage}"), snapshot);
+    }
+    for ty in PLACE_TYPES {
+        grid_line(&mut text, &format!("placeable {}", ty.id()), &|t| {
+            i64::from(layout.can_place(map, ty, t))
+        });
+    }
+
     text.push_str(&format!("starting_main {}\n", location(stations.own_main())));
     text.push_str(&format!("starting_natural {}\n", location(stations.own_natural())));
 
@@ -355,8 +400,69 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
             wall.defense_angle().to_bits(),
         ));
     }
+    // The searches of the fixture answers: JPS over the units, between the
+    // locations of the first eight bases, a small and a large unit.
+    let path_tiles: Vec<TilePosition> = map
+        .areas()
+        .flat_map(|a| a.bases())
+        .take(8)
+        .map(|b| b.location())
+        .collect();
+    let mut pathfinding = bweb::Pathfinding::new(&layout);
+    let mut searches: BTreeMap<(i32, i32, usize), Vec<i64>> = BTreeMap::new();
+    for ty in [UnitType::ZERG_ZERGLING, UnitType::PROTOSS_DRAGOON] {
+        for (i, &source) in path_tiles.iter().enumerate() {
+            for &target in &path_tiles {
+                let mut path = bweb::Path::new(source, target, ty);
+                path.jps(&mut pathfinding, &layout, |p, t| {
+                    p.is_unit_walkable(&layout, t)
+                });
+                let row = searches.entry((ty.id(), 3, i)).or_default();
+                row.push(i64::from(path.is_reachable()));
+                row.push(path.distance().to_bits() as i64);
+                row.push(path.tiles().len() as i64);
+                row.extend(
+                    path.tiles()
+                        .iter()
+                        .flat_map(|&t| [i64::from(t.x), i64::from(t.y)]),
+                );
+            }
+        }
+    }
+    text.push_str("searches\n");
+    for ((ty, mode, i), values) in searches {
+        text.push_str(&format!(
+            "{ty} mode {mode} from {}: {}\n",
+            tile(path_tiles[i]),
+            answer_hash(values.into_iter())
+        ));
+    }
     let _ = std::fs::write(crate::paths::data_path(&format!("bweb.{race_name}.txt")), text);
 }
+
+/// The FNV-1a hash of the fixture answers, over the little-endian bytes of
+/// the values.
+fn answer_hash(values: impl IntoIterator<Item = i64>) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for value in values {
+        for byte in value.to_le_bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    format!("{hash:016x}")
+}
+
+/// The placement types of the fixture answers: sizes 2x2 to 4x3, on creep,
+/// and two resource depots.
+const PLACE_TYPES: [UnitType; 6] = [
+    UnitType::PROTOSS_PYLON,
+    UnitType::TERRAN_SUPPLY_DEPOT,
+    UnitType::PROTOSS_GATEWAY,
+    UnitType::ZERG_SPAWNING_POOL,
+    UnitType::TERRAN_COMMAND_CENTER,
+    UnitType::ZERG_HATCHERY,
+];
 
 /// Debug dump of every choke point, once per match: the ends, the center
 /// and the altitudes of the frontier, in frontier order. For diffing

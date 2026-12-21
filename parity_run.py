@@ -108,9 +108,11 @@ def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
     text = re.sub(r"(?m)^ai=.*$", lambda m: f"ai={dll}", text, count=1)
     ini.write_text(text, encoding="utf-8", newline="\n")
 
-    # testbot renders the overlay PNGs only with DRAW_MAP_OVERLAYS set
+    # testbot renders the overlay PNGs only with DRAW_MAP_OVERLAYS set;
+    # both bots print the map's group-qualified name from PARITY_MAP
     env = dict(os.environ, BWAPI_CONFIG_INI=str(ini),
-               DRAW_MAP_OVERLAYS="1")
+               DRAW_MAP_OVERLAYS="1",
+               PARITY_MAP=map_path.relative_to(MAPS_ROOT).as_posix())
     started = time.monotonic()
     with open(worker / "run.log", "w", encoding="utf-8", errors="replace") as log:
         proc = subprocess.Popen(

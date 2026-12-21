@@ -34,9 +34,29 @@ void DumpModule::onStart()
     // degenerate maps: no starting main (no bases at all), no natural, a
     // station without a chokepoint (islands, resource-only maps). The port
     // skips the wall and the blocks in all these cases - skip both the
-    // same way.
+    // same way. The used and reserved grids are kept per stage, as the
+    // snapshots of the port.
+    const int gridW = BWAPI::Broodwar->mapWidth();
+    const int gridH = BWAPI::Broodwar->mapHeight();
+    auto snapshot = [gridW, gridH]() {
+        std::vector<int> used(static_cast<size_t>(gridW) * gridH, 0);
+        std::vector<int> reserved(static_cast<size_t>(gridW) * gridH, 0);
+        for (int y = 0; y < gridH; ++y)
+        for (int x = 0; x < gridW; ++x)
+        {
+            const BWAPI::TilePosition t(x, y);
+            const BWAPI::UnitType type = Map::isUsed(t);
+            // 0 stands for none: the id of UnitTypes::None is not 0
+            used[y * gridW + x] = type == BWAPI::UnitTypes::None ? 0 : type.getID();
+            reserved[y * gridW + x] = Map::isReserved(t) ? 1 : 0;
+        }
+        return std::make_pair(used, reserved);
+    };
+
     Map::onStart();
+    stages.push_back(snapshot());
     Stations::findStations();
+    stages.push_back(snapshot());
     const BWEB::Station * natural = Stations::getStartingNatural();
     if (natural != nullptr && natural->getChokepoint() != nullptr)
     {
@@ -45,6 +65,7 @@ void DumpModule::onStart()
         else if (race == BWAPI::Races::Protoss) Walls::createProtossWall();
         else                                    Walls::createZergWall();
     }
+    stages.push_back(snapshot());
     const BWEB::Station * main = Stations::getStartingMain();
     if (main != nullptr && main->getChokepoint() != nullptr)
         Blocks::findBlocks();
@@ -98,9 +119,124 @@ void DumpModule::dump() const
         return std::string(buffer);
     };
 
+    // The hash of the fixture answers: FNV-1a over the little-endian bytes
+    // of the values, with the prime the port spells 0x0100_0000_01b3.
+    auto answerHash = [](const std::vector<long long> & values) {
+        unsigned long long h = 0xcbf29ce484222325ULL;
+        for (long long value : values)
+            for (unsigned i = 0; i < 8; ++i)
+            {
+                h ^= static_cast<unsigned char>(value >> (i * 8));
+                h *= 0x0100000001b3ULL;
+            }
+        char buffer[32];
+        snprintf(buffer, sizeof buffer, "%016llx", h);
+        return std::string(buffer);
+    };
+    auto gridLine = [&](std::ostream & out, const std::string & name,
+                        const std::vector<long long> & values) {
+        const auto count = static_cast<int>(std::count_if(
+            values.begin(), values.end(), [](long long v) { return v != 0; }));
+        out << name << " " << count << " " << answerHash(values) << "\n";
+    };
+    const int gridW = BWAPI::Broodwar->mapWidth();
+    const int gridH = BWAPI::Broodwar->mapHeight();
+    auto usedGrid = [gridW, gridH]() {
+        std::vector<long long> values;
+        values.reserve(static_cast<size_t>(gridW) * gridH);
+        for (int y = 0; y < gridH; ++y)
+        for (int x = 0; x < gridW; ++x)
+        {
+            const BWAPI::UnitType used = Map::isUsed(BWAPI::TilePosition(x, y));
+            // the type id + 1 of the port answers, 0 for none
+            values.push_back(used == BWAPI::UnitTypes::None ? 0 : used.getID() + 1);
+        }
+        return values;
+    };
+    auto reservedGrid = [gridW, gridH]() {
+        std::vector<long long> values;
+        values.reserve(static_cast<size_t>(gridW) * gridH);
+        for (int y = 0; y < gridH; ++y)
+        for (int x = 0; x < gridW; ++x)
+            values.push_back(Map::isReserved(BWAPI::TilePosition(x, y)) ? 1 : 0);
+        return values;
+    };
+    auto stageGrids = [&](const std::pair<std::vector<int>, std::vector<int>> & stage) {
+        std::pair<std::vector<long long>, std::vector<long long>> values;
+        values.first.reserve(stage.first.size());
+        // the type ids of the snapshots turn into the values of the answers
+        for (int id : stage.first) values.first.push_back(id == 0 ? 0 : id + 1);
+        values.second.reserve(stage.second.size());
+        for (int r : stage.second) values.second.push_back(r);
+        return values;
+    };
+    static const BWAPI::UnitType placeTypes[] = {
+        BWAPI::UnitTypes::Protoss_Pylon, BWAPI::UnitTypes::Terran_Supply_Depot,
+        BWAPI::UnitTypes::Protoss_Gateway, BWAPI::UnitTypes::Zerg_Spawning_Pool,
+        BWAPI::UnitTypes::Terran_Command_Center, BWAPI::UnitTypes::Zerg_Hatchery,
+    };
+    // The port's can_place: like Map::isPlaceable, except a resource depot
+    // keeps away from the minerals and geysers of BWEM only - the units and
+    // creep of canBuildHere are not checked there.
+    auto clearOfResources = [](const BWAPI::TilePosition & lt) {
+        auto nearby = [&](const BWAPI::TilePosition & tp, int left, int up) {
+            return tp.x > lt.x - left && tp.y > lt.y - up
+                && tp.x < lt.x + 7 && tp.y < lt.y + 6;
+        };
+        for (const auto & m : BWEM::Map::Instance().Minerals())
+            if (nearby(m->TopLeft(), 5, 4)) return false;
+        for (const auto & g : BWEM::Map::Instance().Geysers())
+            if (nearby(g->TopLeft(), 7, 5)) return false;
+        return true;
+    };
+    auto placeableLikePort = [&](BWAPI::UnitType type, BWAPI::TilePosition location) {
+        if (type.requiresCreep())
+            for (auto x = location.x; x < location.x + type.tileWidth(); ++x)
+                if (!BWAPI::Broodwar->isBuildable(BWAPI::TilePosition(
+                        x, location.y + type.tileHeight())))
+                    return false;
+        if (type.isResourceDepot() && !clearOfResources(location))
+            return false;
+        for (auto x = location.x; x < location.x + type.tileWidth(); ++x)
+            for (auto y = location.y; y < location.y + type.tileHeight(); ++y)
+            {
+                const BWAPI::TilePosition tile(x, y);
+                if (!tile.isValid()
+                    || !BWAPI::Broodwar->isBuildable(tile)
+                    || !BWAPI::Broodwar->isWalkable(BWAPI::WalkPosition(tile))
+                    || Map::isUsed(tile) != BWAPI::UnitTypes::None)
+                    return false;
+            }
+        return true;
+    };
+
     out << "answers bweb 1\n";
-    out << "map " << BWAPI::Broodwar->mapFileName() << "\n";
+    if (const char * parityMap = std::getenv("PARITY_MAP"))
+        out << "map " << parityMap << "\n";
+    else
+        out << "map " << BWAPI::Broodwar->mapFileName() << "\n";
     out << "race " << race.getID() << "\n";
+
+    // The grids of the fixture answers: the used and reserved tiles after
+    // the blocks and at each stage before, then placement.
+    gridLine(out, "used", usedGrid());
+    gridLine(out, "reserved", reservedGrid());
+    for (size_t stage = 0; stage < stages.size(); ++stage)
+    {
+        const auto grids = stageGrids(stages[stage]);
+        gridLine(out, "used at stage " + std::to_string(stage), grids.first);
+        gridLine(out, "reserved at stage " + std::to_string(stage), grids.second);
+    }
+    for (const BWAPI::UnitType type : placeTypes)
+    {
+        std::vector<long long> values;
+        values.reserve(static_cast<size_t>(gridW) * gridH);
+        for (int y = 0; y < gridH; ++y)
+        for (int x = 0; x < gridW; ++x)
+            values.push_back(placeableLikePort(type, BWAPI::TilePosition(x, y)) ? 1 : 0);
+        gridLine(out, "placeable " + std::to_string(type.getID()), values);
+    }
+
     const Station * mainStation = Stations::getStartingMain();
     const Station * naturalStation = Stations::getStartingNatural();
     out << "starting_main "
@@ -195,6 +331,47 @@ void DumpModule::dump() const
             << " angle_bits " << angleBits(wall->getDefenseAngle())
             << "\n";
     }
+
+    // The searches of the fixture answers: JPS over the units, between the
+    // locations of the first eight bases, a small and a large unit.
+    std::vector<BWAPI::TilePosition> pathTiles;
+    for (const auto & area : BWEM::Map::Instance().Areas())
+    for (const auto & base : area.Bases())
+    {
+        if (pathTiles.size() == 8) break;
+        pathTiles.push_back(base.Location());
+    }
+    const BWAPI::UnitType pathTypes[] = {
+        BWAPI::UnitTypes::Zerg_Zergling, BWAPI::UnitTypes::Protoss_Dragoon,
+    };
+    Pathfinding::clearCacheFully();
+    std::map<std::tuple<int, int, size_t>, std::vector<long long>> searches;
+    for (const BWAPI::UnitType type : pathTypes)
+        for (size_t i = 0; i < pathTiles.size(); ++i)
+            for (const auto & target : pathTiles)
+            {
+                Path path(pathTiles[i], target, type, true, false);
+                path.generateJPS([&](const BWAPI::TilePosition & t) {
+                    return path.unitWalkable(t);
+                });
+                auto & row = searches[{type.getID(), 3, i}];
+                row.push_back(path.isReachable() ? 1 : 0);
+                const double distance = path.getDistance();
+                unsigned long long bits;
+                std::memcpy(&bits, &distance, sizeof bits);
+                row.push_back(static_cast<long long>(bits));
+                row.push_back(static_cast<long long>(path.getTiles().size()));
+                for (const auto & t : path.getTiles())
+                {
+                    row.push_back(t.x);
+                    row.push_back(t.y);
+                }
+            }
+    out << "searches\n";
+    for (const auto & [key, values] : searches)
+        out << std::get<0>(key) << " mode " << std::get<1>(key)
+            << " from " << tile(pathTiles[std::get<2>(key)])
+            << ": " << answerHash(values) << "\n";
 }
 
 // ---------------------------------------------------------------------------
