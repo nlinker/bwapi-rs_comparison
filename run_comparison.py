@@ -32,11 +32,11 @@ INI = SCBW / "bwapi-data" / "bwapi.ini"
 MAPS_DIR = SCBW / "maps" / "sscai"
 AI_DIR = SCBW / "bwapi-data" / "ai"
 OUT_DIR = COMPARISON / "maps"
-TESTBOT_DLL = COMPARISON / "testbot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "testbot.dll"
+TESTBOT_DLL = COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "testbot.dll"
 MICROWAVE_CONFIG = AI_DIR / "Microwave_Config.json"
 
 # dll name in bwapi-data/ai, where a fresh copy comes from (if any).
-# bwembot (comparison\bwembot_cpp) is the pristine upstream BWEM+BWEB
+# bwembot (comparison\bot_cpp) is the pristine upstream BWEM+BWEB
 # v1.17 dump bot, built as bwembot_cpp.dll.
 BOTS = {
     "microwave": ("Microwave.dll", None),

@@ -32,7 +32,7 @@ COMPARISON = Path(__file__).resolve().parent
 # mirrors bwapi-rs/maps (the canonical repo copy) into them.
 SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 MAPS_ROOT = SCBW / "maps" / "allmaps"
-BWAPI_DLL = COMPARISON / "testbot01" / "bwapi-data" / "BWAPI.dll"
+BWAPI_DLL = COMPARISON / "worker01" / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
 OUT_DIR = COMPARISON / "maps"
 WORKERS_ROOT = COMPARISON
@@ -42,7 +42,7 @@ BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
     "testbot": {
         "dll": "testbot.dll",
-        "source": COMPARISON / "testbot_rs" / "target" / "i686-pc-windows-msvc"
+        "source": COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc"
         / "release" / "testbot.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png"],
     },
@@ -50,7 +50,7 @@ BOTS = {
     # overlay PNGs (DRAW_MAP_OVERLAYS)
     "bwembot": {
         "dll": "bwembot_cpp.dll",
-        "source": COMPARISON / "bwembot_cpp" / "Release" / "bwembot_cpp.dll",
+        "source": COMPARISON / "bot_cpp" / "Release" / "bwembot_cpp.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png"],
     },
 }
@@ -80,7 +80,7 @@ def map_names(maps: list[Path]) -> dict[Path, str]:
 
 def prepare_worker(index: int) -> Path:
     """A worker directory with both bot dlls and its own ini."""
-    root = WORKERS_ROOT / f"testbot{index:02d}"
+    root = WORKERS_ROOT / f"worker{index:02d}"
     ai = root / "bwapi-data" / "ai"
     ai.mkdir(parents=True, exist_ok=True)
     if not (root / "bwapi-data" / "BWAPI.dll").is_file():

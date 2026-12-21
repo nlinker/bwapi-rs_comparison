@@ -10,8 +10,8 @@ https://github.com/nlinker/bwapi-rs/tree/sdk
 
 ## The method
 
-For BWEM + BWEB the `bwembot_cpp` is created, it is normal C++ AIModule
-with the dependencies vendored, and it implements [DumpModule.cpp](bwembot_cpp/src/DumpModule.cpp)
+For BWEM + BWEB the `bot_cpp` is created, it is normal C++ AIModule
+with the dependencies vendored, and it implements [DumpModule.cpp](bot_cpp/src/DumpModule.cpp)
 so that once it is loaded into Starcraft, it dumps the following files:
 ```
 bweb.protoss.txt   // if race=Protoss is specified in bwapi.ini
@@ -21,15 +21,16 @@ map-overlay-area.png
 map-overlay.png
 meta.json
 ```
-The files land in `maps/<map-name>/<bot>-<race>/`, one directory per
-map, bot and race combination.
+The files land in `maps/<group>/<map-name>/<bot>-<race>/`, mirroring the
+layout of the sdk test fixtures, one directory per map, bot and race
+combination.
 
-After that the Rust equivalent `testbot-rs` runs and dumps the same
+After that the Rust equivalent `bot_rs` runs and dumps the same
 files through its port, and the results are compared:
 
 ```
-python parity_run.py                 # run all combos, N workers (testbot01 is the template worker)
-python run_comparison.py --compare   # diff the text dumps against the bwembot_cpp reference
+python parity_run.py                 # run all combos, N workers (worker01 is the template worker)
+python run_comparison.py --compare   # diff the text dumps against the bot_cpp reference
 python png_diff.py                   # pixel-diff the overlay PNGs (encoders differ, pixels must not)
 ```
 

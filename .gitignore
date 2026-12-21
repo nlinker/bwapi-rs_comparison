@@ -9,24 +9,23 @@ data_bwembot/
 data_testbot/
 data/
 
-# worker instances: testbot01 is the template, the rest are generated
-testbot0[2-9]/
-testbot1[0-9]/
-testbot[2-9][0-9]/
+# worker instances: worker01 is the template, the rest are generated
+worker0[2-9]/
+worker1[0-9]/
+worker[2-9][0-9]/
 
 # everything the workers produce or receive at runtime
-testbot01/bwapi-data/ai/*.dll
-testbot01/bwapi-data/*.dll
-testbot01/bwapi-data/*.log
-testbot01/bwapi-data/*.txt
-testbot01/bwapi-data/*.png
-testbot01/fixture.txt
-testbot01/run.log
-testbot01/maps/
+worker01/bwapi-data/ai/*.dll
+worker01/bwapi-data/*.dll
+worker01/bwapi-data/*.log
+worker01/bwapi-data/*.txt
+worker01/bwapi-data/*.png
+worker01/fixture.txt
+worker01/run.log
+worker01/maps/
 
 # C++ build artifacts
-bwembot_cpp/Release/
-testbot_rs/target/
+bot_cpp/Release/
 fapbot_cpp/Release/
 msvc_sort_cpp/Release/
 bwapi/include/output.txt
@@ -41,10 +40,13 @@ bwapi/include/output.txt
 *.lib
 *.pdb
 # the BWAPI import library the C++ bots link against
-!bwembot_cpp/bwapi/lib/BWAPILIB.lib
+!bot_cpp/bwapi/lib/BWAPILIB.lib
 !fapbot_cpp/bwapi/lib/BWAPILIB.lib
 # the runtime the whole comparison runs on (BWAPI 4.4.0.5016)
-!testbot01/bwapi-data/BWAPI.dll
+!worker01/bwapi-data/BWAPI.dll
 
 # deployed launcher, built by bwheadless-rs
 bwh.exe
+
+# Rust build output of bot_rs
+bot_rs/target/
