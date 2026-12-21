@@ -123,8 +123,19 @@ namespace BWEB::Map
 
         void initializeNeutrals()
         {
-            // Add overlap for neutrals
-            for (auto unit : Broodwar->getNeutralUnits()) {
+            // Add overlap for neutrals. The game serves the neutrals from an
+            // unordered_set, so the raw order varies between runs and decides
+            // which type of stacked neutral buildings ends up used (Sparkle
+            // stacks a geyser and two buildings in its corners). Sort by
+            // tile and type first - the canonical order the port iterates in.
+            auto neutrals = Broodwar->getNeutralUnits();
+            std::vector<Unit> units(neutrals.begin(), neutrals.end());
+            std::sort(units.begin(), units.end(), [](const Unit a, const Unit b) {
+                if (a->getTilePosition() != b->getTilePosition())
+                    return a->getTilePosition() < b->getTilePosition();
+                return a->getType() < b->getType();
+            });
+            for (auto unit : units) {
                 if (unit) {
                     if (unit->exists() && unit->getType().topSpeed() == 0.0)
                         addReserve(unit->getTilePosition(), unit->getType().tileWidth(), unit->getType().tileHeight());
