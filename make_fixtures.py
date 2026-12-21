@@ -1,7 +1,15 @@
 """Builds a fixture tree in the layout of bwapi-rs/crates/sdk/tests/data
 from a filled parity results tree: for every map, the three race dumps of
-the chosen bot, plus input.txt copied from the existing fixture tree
-(the live game cannot regenerate it offline).
+the chosen bot (their "map" line rewritten to the group-qualified name,
+as the fixture answers have it), plus input.txt, bwem.txt and bweb.txt
+copied from the existing fixture tree (the live game cannot regenerate
+them offline).
+
+The live dumps carry no "used/reserved/placeable/searches" hash blocks:
+those are computed by the sdk test harness from input.txt. To complete a
+tree the harness writes answers itself:
+
+    TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk
 
     python make_fixtures.py bwembot                   # from maps/ to data/
     python make_fixtures.py testbot --out data_testbot
@@ -86,7 +94,9 @@ def main() -> int:
         for race in RACES:
             src_dump = map_dir / f"{args.bot}-{race}" / f"bweb.{race}.txt"
             if src_dump.is_file():
-                shutil.copy2(src_dump, dst / f"bweb.{race}.txt")
+                text = src_dump.read_text(encoding="utf-8", errors="replace")
+                (dst / f"bweb.{race}.txt").write_text(
+                    rewrite_map_line(text, rel), encoding="utf-8", newline="\n")
                 copied += 1
             else:
                 missing_dump += 1
