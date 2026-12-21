@@ -3,7 +3,7 @@
 __pycache__/
 
 # results and debug output
-maps/
+maps*/
 ttd/
 data_bwembot/
 data_testbot/
