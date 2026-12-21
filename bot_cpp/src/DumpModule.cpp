@@ -69,6 +69,17 @@ void DumpModule::onStart()
     const BWEB::Station * main = Stations::getStartingMain();
     if (main != nullptr && main->getChokepoint() != nullptr)
         Blocks::findBlocks();
+    else
+    {
+        // Upstream dereferences the chokeless main here and crashes, but
+        // its Blocks::initialize has reserved the surroundings of every
+        // main station before that point. The port runs that far instead
+        // of crashing: reproduce the reserves of Blocks::initialize.
+        for (const auto & station : Stations::getStations())
+            if (station.isMain())
+                Map::addReserve(station.getBase()->Location()
+                                    - BWAPI::TilePosition(1, 1), 6, 5);
+    }
 
     BWAPI::Broodwar->setLocalSpeed(0);
     BWAPI::Broodwar->setFrameSkip(0);
