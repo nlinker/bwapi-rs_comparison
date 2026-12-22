@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use bwapi::Context;
 
-/// Writes `fixture.txt` into the working directory.
+/// Writes `fixture.txt` into the bot's bwapi-data folder.
 pub fn dump(cx: Context<'_, '_>) {
     let game = cx.game();
     let me = game.self_player().expect("the bot plays a match, not a replay");
@@ -92,7 +92,7 @@ pub fn dump(cx: Context<'_, '_>) {
         &mut |x, y| i32::from(game.can_build_here(bwapi::TilePosition::new(x, y), me.race().resource_depot())),
     );
 
-    std::fs::write("fixture.txt", out).expect("write fixture.txt");
+    std::fs::write(crate::paths::data_path("fixture.txt"), out).expect("write fixture.txt");
 }
 
 /// A grid as runs of values, `v` or `v*n`, whole repeated rows as `kx `.
