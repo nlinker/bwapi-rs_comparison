@@ -59,9 +59,15 @@ RACE_FILE = {"zerg": "bweb.zerg.txt", "terran": "bweb.terran.txt",
              "protoss": "bweb.protoss.txt"}
 MAX_FRAMES = 500
 RUN_TIMEOUT = 120
+# BWAPI itself exits through an access violation after a finished dump on
+# some runs (the same fault offset every time, both bots); with every
+# artifact collected such a combo counts as done
+TEARDOWN_CRASH = 0xC0000005
+ATTEMPTS = 5
 
 print_lock = threading.Lock()
 queue_lock = threading.Lock()
+results_lock = threading.Lock()
 
 
 def say(message: str) -> None:
@@ -169,7 +175,7 @@ def done(bot: str, dst: Path, race_key: str) -> bool:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return False
-    if meta.get("exit") != 0:
+    if meta.get("exit") not in (0, TEARDOWN_CRASH):
         return False
     wanted = [*BOTS[bot]["artifacts"], RACE_FILE[race_key]]
     return all((dst / name).is_file() for name in wanted)
@@ -187,15 +193,31 @@ def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
             with queue_lock:
                 results["skipped"] += 1
             continue
-        meta = run_combo(worker, bot, race_key, map_path, RUN_TIMEOUT)
-        missing = collect(worker, meta, dst)
-        with queue_lock:
-            if meta["exit"] != 0 or missing:
+        for attempt in range(1, ATTEMPTS + 1):
+            meta = run_combo(worker, bot, race_key, map_path, RUN_TIMEOUT)
+            meta["attempts"] = attempt
+            missing = collect(worker, meta, dst)
+            if not missing and meta["exit"] in (0, TEARDOWN_CRASH):
+                if meta["exit"] == TEARDOWN_CRASH:
+                    # the work is done; BWAPI itself walks into an access
+                    # violation on the way out
+                    say(f"TEARDOWN {name}/{bot}-{race_key}: dump complete, "
+                        f"exit {TEARDOWN_CRASH:#x}")
+                with queue_lock:
+                    results["ok"] += 1
+                break
+            say(f"RETRY {name}/{bot}-{race_key}: attempt {attempt}, "
+                f"exit {meta['exit']}"
+                f"{'' if not missing else ', missing ' + ','.join(missing)}")
+        else:
+            meta["permanent"] = True
+            (dst / "meta.json").write_text(
+                json.dumps(meta, indent=2), encoding="utf-8")
+            with results_lock:
                 results["failed"] += 1
-                say(f"FAIL {name}/{bot}-{race_key}: exit {meta['exit']}"
+                results["failures"].append(
+                    f"{name}/{bot}-{race_key}: exit {meta['exit']}"
                     f"{'' if not missing else ', missing ' + ','.join(missing)}")
-            else:
-                results["ok"] += 1
 
 
 def main() -> int:
@@ -231,7 +253,7 @@ def main() -> int:
     say(f"{len(maps)} maps x {len(races)} races x {len(bots)} bots"
         f" = {len(jobs)} combos, {args.workers} workers")
 
-    results = {"ok": 0, "failed": 0, "skipped": 0}
+    results = {"ok": 0, "failed": 0, "skipped": 0, "failures": []}
     started = time.monotonic()
     threads = [threading.Thread(target=worker_loop,
                                 args=(i + 1, jobs, results))
@@ -244,6 +266,13 @@ def main() -> int:
 
     print(f"\nok {results['ok']}, failed {results['failed']},"
           f" skipped {results['skipped']} in {wall:.0f}s")
+    if results["failures"]:
+        (OUT_DIR / "_failures.json").write_text(
+            json.dumps(results["failures"], indent=2), encoding="utf-8")
+        for line in results["failures"]:
+            say(f"GAVE UP {line}")
+        return 1
+    return 0
     return 1 if results["failed"] else 0
 
 
