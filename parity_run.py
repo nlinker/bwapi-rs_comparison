@@ -44,7 +44,7 @@ BOTS = {
         "dll": "testbot.dll",
         "source": COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc"
         / "release" / "testbot.dll",
-        "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
+        "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt", "fixture.txt"],
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same
     # overlay PNGs (DRAW_MAP_OVERLAYS)
@@ -160,8 +160,8 @@ def collect(worker: Path, meta: dict, dst: Path) -> list[str]:
     return missing
 
 
-def done(dst: Path, race_key: str) -> bool:
-    """Resume check: a recorded clean finish with a dump."""
+def done(bot: str, dst: Path, race_key: str) -> bool:
+    """Resume check: a recorded clean finish with every artifact."""
     meta_file = dst / "meta.json"
     if not meta_file.is_file():
         return False
@@ -169,7 +169,10 @@ def done(dst: Path, race_key: str) -> bool:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return False
-    return meta.get("exit") == 0 and (dst / RACE_FILE[race_key]).is_file()
+    if meta.get("exit") != 0:
+        return False
+    wanted = [*BOTS[bot]["artifacts"], RACE_FILE[race_key]]
+    return all((dst / name).is_file() for name in wanted)
 
 
 def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
@@ -180,7 +183,7 @@ def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
                 return
             bot, race_key, map_path, name = jobs.pop()
         dst = OUT_DIR / name / f"{bot}-{race_key}"
-        if done(dst, race_key):
+        if done(bot, dst, race_key):
             with queue_lock:
                 results["skipped"] += 1
             continue

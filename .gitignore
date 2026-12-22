@@ -20,7 +20,6 @@ worker01/bwapi-data/*.dll
 worker01/bwapi-data/*.log
 worker01/bwapi-data/*.txt
 worker01/bwapi-data/*.png
-worker01/fixture.txt
 worker01/run.log
 worker01/maps/
 

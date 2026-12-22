@@ -39,3 +39,19 @@ player games with a `--max-frames` budget, several instances in
 parallel. `meta.json` records exit code, frames and wall time per
 combo, and a recorded clean finish is skipped, so an interrupted run
 resumes where it stopped.
+
+## The fixtures of the sdk tests
+
+`bot_rs` also writes `fixture.txt` (what BWAPI reports of the map at the
+start, for its race, in the format of `crates/sdk/tests/fixture/mod.rs`)
+and `walk.txt` (the walkability grids the searches run on, as a side
+comparison artifact). A full run of all races then feeds the sdk test
+fixtures:
+
+```sh
+python merge_fixtures.py          # maps/*/testbot-*/fixture.txt -> tests/data/*/input.txt
+python make_fixtures.py testbot   # the race dumps -> tests/data/*/bweb.<race>.txt
+
+cd ../bwapi-rs
+TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk   # rewrite the answers
+```
