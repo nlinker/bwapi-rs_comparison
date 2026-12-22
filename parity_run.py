@@ -1,5 +1,5 @@
 """Parallel parity gauntlet: every map in SCBW_DIR/maps/allmaps, as every
-race, with every parity bot (testbot = the Rust port, bwemb_cpp = the
+race, with every parity bot (bot_rs = the Rust port, bot_c = the
 pristine C++ BWEM+BWEB dump bot), one headless --single match per combo,
 N workers in parallel. The map set mirrors bwapi-rs/maps automatically
 (sync_maps.py) before the run starts.
@@ -7,7 +7,7 @@ N workers in parallel. The map set mirrors bwapi-rs/maps automatically
     python parity_run.py                  # all combos, 8 workers
     python parity_run.py -w 16            # all combos, 16 workers
     python parity_run.py Benzene          # maps whose path matches
-    python parity_run.py --bot testbot    # one bot
+    python parity_run.py --bot bot_rs     # one bot
 
 Results land in the layout run_comparison.py --compare already reads:
 comparison/<map>/<bot>-<race>/{bweb.<race>.txt, map-overlay*.png} plus a
@@ -40,17 +40,17 @@ WORKERS_ROOT = COMPARISON
 # The artifact names each bot produces inside its bwapi-data.
 BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
-    "testbot": {
-        "dll": "testbot.dll",
+    "bot_rs": {
+        "dll": "bot_rs.dll",
         "source": COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc"
-        / "release" / "testbot.dll",
+        / "release" / "bot_rs.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt", "fixture.txt"],
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same
     # overlay PNGs (DRAW_MAP_OVERLAYS)
-    "bwembot": {
-        "dll": "bwembot_cpp.dll",
-        "source": COMPARISON / "bot_cpp" / "Release" / "bwembot_cpp.dll",
+    "bot_c": {
+        "dll": "bot_c.dll",
+        "source": COMPARISON / "bot_cpp" / "Release" / "bot_c.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
     },
 }
@@ -108,7 +108,7 @@ def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
     text = re.sub(r"(?m)^ai=.*$", lambda m: f"ai={dll}", text, count=1)
     ini.write_text(text, encoding="utf-8", newline="\n")
 
-    # testbot renders the overlay PNGs only with DRAW_MAP_OVERLAYS set;
+    # bot_rs renders the overlay PNGs only with DRAW_MAP_OVERLAYS set;
     # both bots print the map's group-qualified name from PARITY_MAP
     env = dict(os.environ, BWAPI_CONFIG_INI=str(ini),
                DRAW_MAP_OVERLAYS="1",
@@ -182,7 +182,7 @@ def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
             if not jobs:
                 return
             bot, race_key, map_path, name = jobs.pop()
-        dst = OUT_DIR / name / f"{bot}-{race_key}"
+        dst = OUT_DIR / name / f'{bot}-{race_key}'
         if done(bot, dst, race_key):
             with queue_lock:
                 results["skipped"] += 1

@@ -1,3 +1,3 @@
-# testbot-rs
+# bot_rs
 
 Prints the dumps

@@ -22,7 +22,7 @@ print(f"total failed: {len(fails)}")
 before = [f for f in fails if not f[3]]
 after = [f for f in fails if f[3]]
 print(f"\ncrash BEFORE dump (no artifacts): {len(before)}")
-for name in ("bwembot", "testbot"):
+for name in ("bot_c", "bot_rs"):
     rows = [f for f in before if f[1].startswith(name)]
     maps = sorted({f[0] for f in rows})
     print(f"  {name}: {len(rows)} combos on {len(maps)} maps: {', '.join(maps)}")

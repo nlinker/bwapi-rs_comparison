@@ -2,9 +2,9 @@
 race: the renders must agree pixel by pixel (different PNG encoders, so
 the bytes never match - only the pixels do).
 
-    python png_diff.py                     # testbot vs bwembot, all maps
+    python png_diff.py                     # bot_rs vs bot_c, all maps
     python png_diff.py Benzene             # one map
-    python png_diff.py --a bwembot         # other left side
+    python png_diff.py --a bot_c          # other left side
 """
 
 import argparse
@@ -41,8 +41,8 @@ def count_diff(a: Path, b: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filter", nargs="?", default="")
-    parser.add_argument("--a", default="testbot", help="left side bot")
-    parser.add_argument("--b", default="bwembot", help="right side bot")
+    parser.add_argument("--a", default="bot_rs", help="left side bot")
+    parser.add_argument("--b", default="bot_c", help="right side bot")
     args = parser.parse_args()
 
     problems = 0

@@ -5,8 +5,8 @@ __pycache__/
 # results and debug output
 maps*/
 ttd/
-data_bwembot/
-data_testbot/
+data_bot_c/
+data_bot_rs/
 data/
 
 # worker instances: worker01 is the template, the rest are generated
@@ -25,7 +25,7 @@ worker01/maps/
 
 # C++ build artifacts
 bot_cpp/Release/
-fapbot_cpp/Release/
+fap_cpp/Release/
 msvc_sort_cpp/Release/
 bwapi/include/output.txt
 *.tlog
@@ -40,7 +40,7 @@ bwapi/include/output.txt
 *.pdb
 # the BWAPI import library the C++ bots link against
 !bot_cpp/bwapi/lib/BWAPILIB.lib
-!fapbot_cpp/bwapi/lib/BWAPILIB.lib
+!fap_cpp/bwapi/lib/BWAPILIB.lib
 # the runtime the whole comparison runs on (BWAPI 4.4.0.5016)
 !worker01/bwapi-data/BWAPI.dll
 

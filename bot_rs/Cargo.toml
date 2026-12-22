@@ -1,5 +1,5 @@
 [package]
-name = "testbot"
+name = "bot_rs"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
@@ -8,6 +8,7 @@ description = "SC:BW zerg test bot on bwapi-rs inspired by ZZZKBot"
 publish = false
 
 [lib]
+name = "bot_rs"
 crate-type = ["cdylib"]
 
 [build-dependencies]

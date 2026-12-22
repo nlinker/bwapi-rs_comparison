@@ -49,8 +49,8 @@ comparison artifact). A full run of all races then feeds the sdk test
 fixtures:
 
 ```sh
-python merge_fixtures.py          # maps/*/testbot-*/fixture.txt -> tests/data/*/input.txt
-python make_fixtures.py testbot   # the race dumps -> tests/data/*/bweb.<race>.txt
+python merge_fixtures.py          # maps/*/bot_rs-*/fixture.txt -> tests/data/*/input.txt
+python make_fixtures.py bot_rs   # the race dumps -> tests/data/*/bweb.<race>.txt
 
 cd ../bwapi-rs
 TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk   # rewrite the answers

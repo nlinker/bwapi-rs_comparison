@@ -5,8 +5,8 @@ the chosen bot (they carry the full fixture-answer format, including the
 and bweb.txt copied from the existing fixture tree (the live game cannot
 regenerate them offline).
 
-    python make_fixtures.py bwembot                   # from maps/ to data/
-    python make_fixtures.py testbot --out data_testbot
+    python make_fixtures.py bot_c                   # from maps/ to data/
+    python make_fixtures.py bot_rs --out data_bot_rs
 """
 
 import argparse
@@ -23,7 +23,7 @@ MAPS = COMPARISON / "maps"
 RACES = ("zerg", "terran", "protoss")
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bot", choices=("bwembot", "testbot"),
+    parser.add_argument("bot", choices=("bot_c", "bot_rs"),
                         help="which side's dumps to take")
     parser.add_argument("--maps", type=Path, default=MAPS,
                         help="filled parity results tree")

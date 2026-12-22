@@ -1,7 +1,7 @@
 """Renders the map-overlay PNGs and the BWEB text dumps of both bots on
 every sscai map, then can compare the dumps.
 
-For each map, race and bot (Microwave, testbot): rewrite `ai=`, `map=`
+For each map, race and bot (Microwave, bot_rs): rewrite `ai=`, `map=`
 and `race=` in scbw/bwapi-data/bwapi.ini, set BwebDumpOnly in the
 Microwave runtime config, launch bwheadless for a few seconds, kill the
 process tree, move the produced map-overlay*.png and bweb.<race>.txt
@@ -32,19 +32,20 @@ INI = SCBW / "bwapi-data" / "bwapi.ini"
 MAPS_DIR = SCBW / "maps" / "sscai"
 AI_DIR = SCBW / "bwapi-data" / "ai"
 OUT_DIR = COMPARISON / "maps"
-TESTBOT_DLL = COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "testbot.dll"
+TESTBOT_DLL = COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "bot_rs.dll"
 MICROWAVE_CONFIG = AI_DIR / "Microwave_Config.json"
 
 # dll name in bwapi-data/ai, where a fresh copy comes from (if any).
-# bwembot (comparison\bot_cpp) is the pristine upstream BWEM+BWEB
-# v1.17 dump bot, built as bwembot_cpp.dll.
+# bot_c (comparison\bot_cpp) is the pristine upstream BWEM+BWEB
+# v1.17 dump bot, built as bot_c.dll.
 BOTS = {
     "microwave": ("Microwave.dll", None),
-    "testbot": ("testbot.dll", TESTBOT_DLL),
-    "bwembot": ("bwembot_cpp.dll", None),
+    "bot_rs": ("bot_rs.dll", TESTBOT_DLL),
+    "bot_c": ("bot_c.dll", None),
 }
 
 RACES = {"terran": "Terran", "zerg": "Zerg", "protoss": "Protoss"}
+# the result directory each bot lands in (parity_run names them by source)
 
 # map-overlay-bweb.png is not rendered yet: the BWEB comparison is the
 # text dump
@@ -127,7 +128,7 @@ def collect(map_name: str, bot: str, race: str, race_file: str) -> list[str]:
 
 
 def compare(filter: str) -> int:
-    """Diffs every collected bweb dump against the bwembot reference (the
+    """Diffs every collected bweb dump against the bot_c reference (the
     pristine upstream BWEB v1.17 dump bot). Newlines are normalized."""
     problems = 0
     if not OUT_DIR.is_dir():
@@ -135,19 +136,19 @@ def compare(filter: str) -> int:
     # map dirs can sit in thematic subdirs, as the sdk test fixtures do
     map_dirs = [
         d for d in sorted(OUT_DIR.rglob("*"))
-        if d.is_dir() and any((d / f"bwembot-{race}").is_dir() for race in RACES)
+        if d.is_dir() and any((d / f"bot_c-{race}").is_dir() for race in RACES)
     ]
     for map_dir in map_dirs:
         shown = map_dir.relative_to(OUT_DIR).as_posix()
         if filter.lower() not in shown.lower():
             continue
         for race in RACES:
-            reference = map_dir / f"bwembot-{race}" / f"bweb.{race}.txt"
+            reference = map_dir / f"bot_c-{race}" / f"bweb.{race}.txt"
             if not reference.is_file():
                 continue
             b = reference.read_text(encoding="utf-8", errors="replace").splitlines()
             for bot in BOTS:
-                if bot == "bwembot":
+                if bot == "bot_c":
                     continue
                 dump = map_dir / f"{bot}-{race}" / f"bweb.{race}.txt"
                 if not dump.is_file():
@@ -157,7 +158,7 @@ def compare(filter: str) -> int:
                     print(f"OK    {shown}/{race} {bot}")
                     continue
                 problems += 1
-                diff = [line for line in difflib.unified_diff(a, b, bot, "bwembot", lineterm="", n=0)]
+                diff = [line for line in difflib.unified_diff(a, b, bot, "bot_c", lineterm="", n=0)]
                 differing = sum(1 for line in diff if line[:1] in "+-" and line[:3] not in ("+++", "---"))
                 print(f"DIFF  {shown}/{race} {bot}: {differing} differing lines")
                 for line in diff[2:12]:
