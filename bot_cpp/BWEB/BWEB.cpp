@@ -59,16 +59,22 @@ namespace BWEB::Map
                 }
             }
 
+            // Local patch: isWalkable reads data off the map; not walkable there.
+            const auto isWalkableBounded = [&](const WalkPosition p) {
+                return p.x >= 0 && p.y >= 0 && p.x < Broodwar->mapWidth() * 4
+                    && p.y < Broodwar->mapHeight() * 4 && Broodwar->isWalkable(p);
+            };
+
             // Check for at least 3 columns to left and right of tile for walkability
             const auto isLargeWalkable = [&](auto &t) {
                 WalkPosition w(t);
 
-                auto offset1 = Broodwar->isWalkable(w + WalkPosition(-2, 0)) && Broodwar->isWalkable(w + WalkPosition(-2, 1)) && Broodwar->isWalkable(w + WalkPosition(-2, 2)) && Broodwar->isWalkable(w + WalkPosition(-2, 3));
-                auto offset2 = Broodwar->isWalkable(w + WalkPosition(-1, 0)) && Broodwar->isWalkable(w + WalkPosition(-1, 1)) && Broodwar->isWalkable(w + WalkPosition(-1, 2)) && Broodwar->isWalkable(w + WalkPosition(-1, 3));
-                auto offset3 = Broodwar->isWalkable(w + WalkPosition(4, 0)) && Broodwar->isWalkable(w + WalkPosition(4, 1)) && Broodwar->isWalkable(w + WalkPosition(4, 2)) && Broodwar->isWalkable(w + WalkPosition(4, 3));
-                auto offset4 = Broodwar->isWalkable(w + WalkPosition(5, 0)) && Broodwar->isWalkable(w + WalkPosition(5, 1)) && Broodwar->isWalkable(w + WalkPosition(5, 2)) && Broodwar->isWalkable(w + WalkPosition(5, 3));
+                auto offset1 = isWalkableBounded(w + WalkPosition(-2, 0)) && isWalkableBounded(w + WalkPosition(-2, 1)) && isWalkableBounded(w + WalkPosition(-2, 2)) && isWalkableBounded(w + WalkPosition(-2, 3));
+                auto offset2 = isWalkableBounded(w + WalkPosition(-1, 0)) && isWalkableBounded(w + WalkPosition(-1, 1)) && isWalkableBounded(w + WalkPosition(-1, 2)) && isWalkableBounded(w + WalkPosition(-1, 3));
+                auto offset3 = isWalkableBounded(w + WalkPosition(4, 0)) && isWalkableBounded(w + WalkPosition(4, 1)) && isWalkableBounded(w + WalkPosition(4, 2)) && isWalkableBounded(w + WalkPosition(4, 3));
+                auto offset4 = isWalkableBounded(w + WalkPosition(5, 0)) && isWalkableBounded(w + WalkPosition(5, 1)) && isWalkableBounded(w + WalkPosition(5, 2)) && isWalkableBounded(w + WalkPosition(5, 3));
 
-                auto cornersWalkable = Broodwar->isWalkable(w) && Broodwar->isWalkable(w + WalkPosition(3, 0)) && Broodwar->isWalkable(w + WalkPosition(0, 3)) && Broodwar->isWalkable(w + WalkPosition(3, 3));
+                auto cornersWalkable = isWalkableBounded(w) && isWalkableBounded(w + WalkPosition(3, 0)) && isWalkableBounded(w + WalkPosition(0, 3)) && isWalkableBounded(w + WalkPosition(3, 3));
 
                 return (offset1 && offset2 && cornersWalkable) ||
                     (cornersWalkable && offset3 && offset4);
@@ -78,10 +84,10 @@ namespace BWEB::Map
             const auto isMediumWalkable = [&](auto &t) {
                 WalkPosition w(t);
 
-                auto offset1 = Broodwar->isWalkable(w + WalkPosition(-2, 0)) && Broodwar->isWalkable(w + WalkPosition(-2, 1)) && Broodwar->isWalkable(w + WalkPosition(-2, 2)) && Broodwar->isWalkable(w + WalkPosition(-2, 3));
-                auto offset2 = Broodwar->isWalkable(w + WalkPosition(-1, 0)) && Broodwar->isWalkable(w + WalkPosition(-1, 1)) && Broodwar->isWalkable(w + WalkPosition(-1, 2)) && Broodwar->isWalkable(w + WalkPosition(-1, 3));
-                auto offset3 = Broodwar->isWalkable(w + WalkPosition(4, 0)) && Broodwar->isWalkable(w + WalkPosition(4, 1)) && Broodwar->isWalkable(w + WalkPosition(4, 2)) && Broodwar->isWalkable(w + WalkPosition(4, 3));
-                auto offset4 = Broodwar->isWalkable(w + WalkPosition(5, 0)) && Broodwar->isWalkable(w + WalkPosition(5, 1)) && Broodwar->isWalkable(w + WalkPosition(5, 2)) && Broodwar->isWalkable(w + WalkPosition(5, 3));
+                auto offset1 = isWalkableBounded(w + WalkPosition(-2, 0)) && isWalkableBounded(w + WalkPosition(-2, 1)) && isWalkableBounded(w + WalkPosition(-2, 2)) && isWalkableBounded(w + WalkPosition(-2, 3));
+                auto offset2 = isWalkableBounded(w + WalkPosition(-1, 0)) && isWalkableBounded(w + WalkPosition(-1, 1)) && isWalkableBounded(w + WalkPosition(-1, 2)) && isWalkableBounded(w + WalkPosition(-1, 3));
+                auto offset3 = isWalkableBounded(w + WalkPosition(4, 0)) && isWalkableBounded(w + WalkPosition(4, 1)) && isWalkableBounded(w + WalkPosition(4, 2)) && isWalkableBounded(w + WalkPosition(4, 3));
+                auto offset4 = isWalkableBounded(w + WalkPosition(5, 0)) && isWalkableBounded(w + WalkPosition(5, 1)) && isWalkableBounded(w + WalkPosition(5, 2)) && isWalkableBounded(w + WalkPosition(5, 3));
 
                 return (offset1 && offset2) ||
                     (offset2 && offset3) ||
@@ -95,8 +101,10 @@ namespace BWEB::Map
 
 
             // Initialize walk grids for each rough unit size
-            for (int x = 0; x <= Broodwar->mapWidth(); x++) {
-                for (int y = 0; y <= Broodwar->mapHeight(); y++) {
+            // Local patch: up to the map, not one past it, which wrote past the
+            // end of the grids on maps 256 tiles wide or high.
+            for (int x = 0; x < Broodwar->mapWidth(); x++) {
+                for (int y = 0; y < Broodwar->mapHeight(); y++) {
                     TilePosition t(x, y);
                     if (walkGridFull[x][y]) {
                         if (isLargeWalkable(t))

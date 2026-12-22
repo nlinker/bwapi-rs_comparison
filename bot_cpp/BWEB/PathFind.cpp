@@ -47,7 +47,9 @@ namespace BWEB {
 
         const auto isWalkable = [&](const int x, const int y) {
             const TilePosition tile(x, y);
-            if (x > width || y > height || x < 0 || y < 0)
+            // Local patch: `>=`, or the column and row past the map read past
+            // the end of the grids.
+            if (x >= width || y >= height || x < 0 || y < 0)
                 return false;
             if (tile == source || tile == target)
                 return true;
