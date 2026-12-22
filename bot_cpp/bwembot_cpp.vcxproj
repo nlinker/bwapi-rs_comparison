@@ -24,7 +24,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>MaxSpeed</Optimization>
-      <AdditionalIncludeDirectories>bwapi\include;BWEM;BWEB;src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>bwapi\include;BWEM\include;BWEM\src;BWEB;src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <LanguageStandard>stdcpp17</LanguageStandard>
@@ -45,20 +45,20 @@
     <ClCompile Include="BWEB\PathFind.cpp" />
     <ClCompile Include="BWEB\Station.cpp" />
     <ClCompile Include="BWEB\Wall.cpp" />
-    <ClCompile Include="BWEM\area.cpp" />
-    <ClCompile Include="BWEM\base.cpp" />
-    <ClCompile Include="BWEM\bwapiExt.cpp" />
-    <ClCompile Include="BWEM\bwem.cpp" />
-    <ClCompile Include="BWEM\cp.cpp" />
-    <ClCompile Include="BWEM\graph.cpp" />
-    <ClCompile Include="BWEM\gridMap.cpp" />
-    <ClCompile Include="BWEM\map.cpp" />
-    <ClCompile Include="BWEM\mapDrawer.cpp" />
-    <ClCompile Include="BWEM\mapImpl.cpp" />
-    <ClCompile Include="BWEM\mapPrinter.cpp" />
-    <ClCompile Include="BWEM\neutral.cpp" />
-    <ClCompile Include="BWEM\tiles.cpp" />
-    <ClCompile Include="BWEM\utils.cpp" />
+    <ClCompile Include="BWEM\src\area.cpp" />
+    <ClCompile Include="BWEM\src\base.cpp" />
+    <ClCompile Include="BWEM\src\bwapiExt.cpp" />
+    <ClCompile Include="BWEM\src\bwem.cpp" />
+    <ClCompile Include="BWEM\src\cp.cpp" />
+    <ClCompile Include="BWEM\src\graph.cpp" />
+    <ClCompile Include="BWEM\src\gridMap.cpp" />
+    <ClCompile Include="BWEM\src\map.cpp" />
+    <ClCompile Include="BWEM\src\mapDrawer.cpp" />
+    <ClCompile Include="BWEM\src\mapImpl.cpp" />
+    <ClCompile Include="BWEM\src\mapPrinter.cpp" />
+    <ClCompile Include="BWEM\src\neutral.cpp" />
+    <ClCompile Include="BWEM\src\tiles.cpp" />
+    <ClCompile Include="BWEM\src\utils.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\DumpModule.h" />
