@@ -31,7 +31,7 @@ SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 INI = SCBW / "bwapi-data" / "bwapi.ini"
 MAPS_DIR = SCBW / "maps" / "sscai"
 AI_DIR = SCBW / "bwapi-data" / "ai"
-OUT_DIR = COMPARISON / "maps"
+OUT_DIR = COMPARISON / "output_maps"
 TESTBOT_DLL = COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "bot_rs.dll"
 MICROWAVE_CONFIG = AI_DIR / "Microwave_Config.json"
 

@@ -34,7 +34,7 @@ SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 MAPS_ROOT = SCBW / "maps" / "allmaps"
 BWAPI_DLL = COMPARISON / "worker01" / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
-OUT_DIR = COMPARISON / "maps"
+OUT_DIR = COMPARISON / "output_maps"
 WORKERS_ROOT = COMPARISON
 
 # The artifact names each bot produces inside its bwapi-data.
@@ -71,7 +71,7 @@ def say(message: str) -> None:
 
 def map_names(maps: list[Path]) -> dict[Path, str]:
     """Result directory per map: its path under allmaps without the suffix,
-    so maps/ mirrors the thematic layout of the sdk test fixtures."""
+    so output_maps/ mirrors the thematic layout of the sdk test fixtures."""
     return {
         path: path.relative_to(MAPS_ROOT).with_suffix("").as_posix()
         for path in maps

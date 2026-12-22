@@ -21,7 +21,7 @@ map-overlay-area.png
 map-overlay.png
 meta.json
 ```
-The files land in `maps/<group>/<map-name>/<bot>-<race>/`, mirroring the
+The files land in `output_maps/<group>/<map-name>/<bot>-<race>/`, mirroring the
 layout of the sdk test fixtures, one directory per map, bot and race
 combination.
 
@@ -49,7 +49,7 @@ comparison artifact). A full run of all races then feeds the sdk test
 fixtures:
 
 ```sh
-python merge_fixtures.py          # maps/*/bot_rs-*/fixture.txt -> tests/data/*/input.txt
+python merge_fixtures.py          # output_maps/*/bot_rs-*/fixture.txt -> tests/data/*/input.txt
 python make_fixtures.py bot_rs   # the race dumps -> tests/data/*/bweb.<race>.txt
 
 cd ../bwapi-rs

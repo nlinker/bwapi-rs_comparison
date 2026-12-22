@@ -5,7 +5,7 @@ the chosen bot (they carry the full fixture-answer format, including the
 and bweb.txt copied from the existing fixture tree (the live game cannot
 regenerate them offline).
 
-    python make_fixtures.py bot_c                   # from maps/ to data/
+    python make_fixtures.py bot_c                   # from output_maps/ to data/
     python make_fixtures.py bot_rs --out data_bot_rs
 """
 
@@ -19,7 +19,7 @@ COMPARISON = Path(__file__).resolve().parent
 BWAPI_RS = Path(r"D:\scai\bwapi-rs")
 DATA = BWAPI_RS / "crates" / "sdk" / "tests" / "data"
 
-MAPS = COMPARISON / "maps"
+MAPS = COMPARISON / "output_maps"
 RACES = ("zerg", "terran", "protoss")
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

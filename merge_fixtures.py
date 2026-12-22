@@ -2,7 +2,7 @@
 of the sdk test fixtures: the race-independent head of one race, then the
 start section of each race. The head must be the same in all three.
 
-    python merge_fixtures.py                # maps/ -> tests/data
+    python merge_fixtures.py                # output_maps/ -> tests/data
     python merge_fixtures.py --dry-run
 """
 
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-MAPS = COMPARISON / "maps"
+MAPS = COMPARISON / "output_maps"
 BWAPI_RS = Path(r"D:\scai\bwapi-rs")
 DATA = BWAPI_RS / "crates" / "sdk" / "tests" / "data"
 RACES = ("terran", "zerg", "protoss")

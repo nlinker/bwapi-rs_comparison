@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-MAPS = Path(__file__).resolve().parent / "maps"
+MAPS = Path(__file__).resolve().parent / "output_maps"
 OVERLAYS = ["map-overlay.png", "map-overlay-area.png"]
 RACES = ["zerg", "terran", "protoss"]
 
