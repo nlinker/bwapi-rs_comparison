@@ -1,227 +1,128 @@
-"""Renders the map-overlay PNGs and the BWEB text dumps of both bots on
-every sscai map, then can compare the dumps.
+"""Compares the collected dumps of the parity bots, bot_rs against the bot_c
+reference, over the results tree of parity_run.py.
 
-For each map, race and bot (Microwave, bot_rs): rewrite `ai=`, `map=`
-and `race=` in scbw/bwapi-data/bwapi.ini, set BwebDumpOnly in the
-Microwave runtime config, launch bwheadless for a few seconds, kill the
-process tree, move the produced map-overlay*.png and bweb.<race>.txt
-into comparison/<map>/<bot>-<race>/.
+Nothing is launched: every map directory of output_maps/ holds the three race
+dumps of each bot, and the text files are diffed line by line. Combos that
+match are silent; a differing map prints one line per race with its
+classification:
 
-    python run_comparison.py                     # all maps, all races
-    python run_comparison.py Benzene --race zerg # one map, one race
-    python run_comparison.py --compare           # diff the dumps only
+- ULP: every differing line differs only in float bit patterns (16 hex
+  digits) that are at most one unit in the last place apart - the libm
+  difference of docs/read/22_ulp-float-diffs.md, no behavior change;
+- DIFF: anything else, with the first differing lines shown.
 
-Kills every StarCraft.exe when a run ends: close your own game first.
+    python run_comparison.py               # all maps
+    python run_comparison.py Benzene       # maps whose path matches
 """
 
 import argparse
 import difflib
-import json
-import os
 import re
-import shutil
-import subprocess
+import struct
 import sys
-import time
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-# portable: override per host (docker, CI), the defaults are the D:\scai layout
-SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
-INI = SCBW / "bwapi-data" / "bwapi.ini"
-MAPS_DIR = SCBW / "maps" / "sscai"
-AI_DIR = SCBW / "bwapi-data" / "ai"
 OUT_DIR = COMPARISON / "output_maps"
-TESTBOT_DLL = COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc" / "release" / "bot_rs.dll"
-MICROWAVE_CONFIG = AI_DIR / "Microwave_Config.json"
+RACES = ("terran", "zerg", "protoss")
+BOTS = ("bot_c", "bot_rs")
 
-# dll name in bwapi-data/ai, where a fresh copy comes from (if any).
-# bot_c (comparison\bot_cpp) is the pristine upstream BWEM+BWEB
-# v1.17 dump bot, built as bot_c.dll.
-BOTS = {
-    "microwave": ("Microwave.dll", None),
-    "bot_rs": ("bot_rs.dll", TESTBOT_DLL),
-    "bot_c": ("bot_c.dll", None),
-}
-
-RACES = {"terran": "Terran", "zerg": "Zerg", "protoss": "Protoss"}
-# the result directory each bot lands in (parity_run names them by source)
-
-# map-overlay-bweb.png is not rendered yet: the BWEB comparison is the
-# text dump
-OVERLAYS = ["map-overlay.png", "map-overlay-area.png"]
+BITS = re.compile(r"^[0-9a-f]{16}$")
 
 
-def patch_ini(map_rel: str, dll_rel: str, race: str) -> None:
-    text = INI.read_text(encoding="utf-8")
-    text = re.sub(r"(?m)^ai=.*$", f"ai={dll_rel}", text, count=1)
-    text = re.sub(r"(?m)^map=.*$", f"map={map_rel}", text, count=1)
-    text = re.sub(r"(?m)^race=.*$", f"race={race}", text, count=1)
-    INI.write_text(text, encoding="utf-8")
+def bits_one_ulp_apart(a: str, b: str) -> bool:
+    """Whether two 16-hex-digit patterns are f64 values at most 1 ulp apart:
+    neighboring (or equal) bit patterns, compared as unsigned integers."""
+    x, = struct.unpack(">Q", bytes.fromhex(a))
+    y, = struct.unpack(">Q", bytes.fromhex(b))
+    return abs(x - y) <= 1
 
 
-def set_microwave_dump_only(value: bool) -> None:
-    config = json.loads(MICROWAVE_CONFIG.read_text(encoding="utf-8"))
-    config.setdefault("Debug", {})["BwebDumpOnly"] = value
-    MICROWAVE_CONFIG.write_text(json.dumps(config, indent=4), encoding="utf-8")
-
-
-def clear_artifacts(race_file: str) -> None:
-    for name in [*OVERLAYS, race_file]:
-        (SCBW / "bwapi-data" / name).unlink(missing_ok=True)
-
-
-def run_game(seconds: int, race_file: str) -> None:
-    """Launches the game and kills it once the dump is written, or after
-    `seconds`. A slow map can need longer than a fixed sleep (the Terran
-    wall search on La Mancha once got killed mid-dump that way)."""
-    env = dict(os.environ, BWAPI_CONFIG_INI=str(INI))
-    proc = subprocess.Popen(
-        [str(SCBW / "bwheadless.exe"), "--headful",
-         "-e", str(SCBW / "StarCraft.exe"),
-         "-l", str(SCBW / "bwapi-data" / "BWAPI.dll"),
-         "--installpath", str(SCBW)],
-        cwd=str(SCBW), env=env,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    deadline = time.monotonic() + seconds
-    try:
-        while time.monotonic() < deadline:
-            if proc.poll() is not None:
-                break
-            dump = SCBW / "bwapi-data" / race_file
-            if dump.is_file():
-                # wait for the size to settle: a slow first open of a map
-                # can leave the bot mid-write when the file just appeared
-                first = dump.stat().st_size
-                time.sleep(1.5)
-                if dump.stat().st_size == first:
-                    time.sleep(1.0)  # a moment of gameplay for the eye
-                    break
+def classify(lines_a: list[str], lines_b: list[str]) -> tuple[str, list[str]]:
+    """`ok` when equal, `ULP` when only float bits differ, else `DIFF` with
+    the first differing lines."""
+    diff = [line for line in difflib.unified_diff(lines_a, lines_b, lineterm="", n=0)]
+    if not diff:
+        return "ok", []
+    pairs = []
+    minus = plus = None
+    for line in diff[2:]:
+        if line.startswith("-"):
+            minus = line[1:]
+        elif line.startswith("+"):
+            plus = line[1:]
+            if minus is not None:
+                pairs.append((minus, plus))
+                minus = None
+    only_bits = True
+    for a, b in pairs:
+        ta, tb = a.split(), b.split()
+        if len(ta) != len(tb):
+            only_bits = False
+            break
+        for x, y in zip(ta, tb):
+            if x == y:
                 continue
-            time.sleep(0.3)
-    finally:
-        # the tree kill first, the image name as a fallback for strays
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                       capture_output=True)
-        subprocess.run(["taskkill", "/F", "/IM", "StarCraft.exe"],
-                       capture_output=True)
-        try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            pass
-    time.sleep(0.5)  # let the killed process flush its files
-
-
-def collect(map_name: str, bot: str, race: str, race_file: str) -> list[str]:
-    dst = OUT_DIR / map_name / f"{bot}-{race}"
-    dst.mkdir(parents=True, exist_ok=True)
-    artifacts = [*OVERLAYS, race_file]
-    missing = []
-    for name in artifacts:
-        src = SCBW / "bwapi-data" / name
-        if src.is_file():
-            shutil.copy2(src, dst / name)
-        else:
-            missing.append(name)
-    return missing
-
-
-def compare(filter: str) -> int:
-    """Diffs every collected bweb dump against the bot_c reference (the
-    pristine upstream BWEB v1.17 dump bot). Newlines are normalized."""
-    problems = 0
-    if not OUT_DIR.is_dir():
-        return 0
-    # map dirs can sit in thematic subdirs, as the sdk test fixtures do
-    map_dirs = [
-        d for d in sorted(OUT_DIR.rglob("*"))
-        if d.is_dir() and any((d / f"bot_c-{race}").is_dir() for race in RACES)
-    ]
-    for map_dir in map_dirs:
-        shown = map_dir.relative_to(OUT_DIR).as_posix()
-        if filter.lower() not in shown.lower():
-            continue
-        for race in RACES:
-            reference = map_dir / f"bot_c-{race}" / f"bweb.{race}.txt"
-            if not reference.is_file():
+            if BITS.match(x) and BITS.match(y) and bits_one_ulp_apart(x, y):
                 continue
-            b = reference.read_text(encoding="utf-8", errors="replace").splitlines()
-            for bot in BOTS:
-                if bot == "bot_c":
-                    continue
-                dump = map_dir / f"{bot}-{race}" / f"bweb.{race}.txt"
-                if not dump.is_file():
-                    continue
-                a = dump.read_text(encoding="utf-8", errors="replace").splitlines()
-                if a == b:
-                    print(f"OK    {shown}/{race} {bot}")
-                    continue
-                problems += 1
-                diff = [line for line in difflib.unified_diff(a, b, bot, "bot_c", lineterm="", n=0)]
-                differing = sum(1 for line in diff if line[:1] in "+-" and line[:3] not in ("+++", "---"))
-                print(f"DIFF  {shown}/{race} {bot}: {differing} differing lines")
-                for line in diff[2:12]:
-                    print("   ", line)
-    return problems
+            only_bits = False
+            break
+        if not only_bits:
+            break
+    head = ["  " + line for line in diff[2:8]]
+    return ("ULP" if only_bits else "DIFF"), head
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("filter", nargs="?", default="", help="substring of the map name")
-    parser.add_argument("--race", choices=[*RACES, "all"], default="all")
-    parser.add_argument("--bot", choices=[*BOTS, "all"], default="all")
-    parser.add_argument("--seconds", type=int, default=30,
-                        help="seconds of timeout per run, the game dies earlier once the dump is written")
-    parser.add_argument("--compare", action="store_true", help="only diff collected dumps")
+    parser.add_argument("filter", nargs="?", default="",
+                        help="maps whose path contains this, case-insensitive")
     args = parser.parse_args()
 
-    if args.compare:
-        problems = compare(args.filter)
-        print(f"\n{problems} race-map dumps differ")
-        return 1 if problems else 0
+    maps = sorted(d for d in OUT_DIR.rglob("*")
+                  if d.is_dir() and any((d / f"bot_c-{r}").is_dir() for r in RACES))
+    if args.filter:
+        maps = [d for d in maps if args.filter.lower()
+                in d.relative_to(OUT_DIR).as_posix().lower()]
 
-    maps = sorted(p for p in MAPS_DIR.iterdir()
-                  if p.suffix.lower() in (".scm", ".scx") and args.filter.lower() in p.name.lower())
-    if not maps:
-        print(f"no maps match {args.filter!r} in {MAPS_DIR}")
-        return 1
-    bots = [*BOTS] if args.bot == "all" else [args.bot]
-    races = [*RACES] if args.race == "all" else [args.race]
+    problems = {}
+    for map_dir in maps:
+        name = map_dir.relative_to(OUT_DIR).as_posix()
+        for race in RACES:
+            paths = {bot: map_dir / f"{bot}-{race}" / f"bweb.{race}.txt"
+                     for bot in BOTS}
+            if not all(p.is_file() for p in paths.values()):
+                missing = [b for b, p in paths.items() if not p.is_file()]
+                problems.setdefault(name, []).append(
+                    (race, "MISSING " + ",".join(missing), []))
+                continue
+            text = {b: p.read_text(encoding="utf-8", errors="replace")
+                    .splitlines() for b, p in paths.items()}
+            # the map line carries the file name the bot was told; equal dumps
+            # can differ in it
+            verdict, head = classify(
+                [l for l in text["bot_c"] if not l.startswith("map ")],
+                [l for l in text["bot_rs"] if not l.startswith("map ")])
+            if verdict != "ok":
+                problems.setdefault(name, []).append((race, verdict, head))
 
-    set_microwave_dump_only(True)
-    problems = []
-    for map_path in maps:
-        map_name = map_path.stem
-        for race_key in races:
-            race_file = f"bweb.{race_key}.txt"
-            for bot in bots:
-                dll_name, fresh = BOTS[bot]
-                if fresh and fresh.is_file():
-                    shutil.copy2(fresh, AI_DIR / dll_name)
-                if not (AI_DIR / dll_name).is_file():
-                    print(f"SKIP {map_name}/{bot}: {dll_name} not found")
-                    problems.append(f"{map_name}/{bot}-{race_key}: no dll")
-                    continue
-
-                print(f"run {map_name} x {bot} x {race_key} ...", flush=True)
-                patch_ini(f"maps/sscai/{map_path.name}", f"bwapi-data/ai/{dll_name}",
-                          RACES[race_key])
-                clear_artifacts(race_file)
-                run_game(args.seconds, race_file)
-                missing = collect(map_name, bot, race_key, race_file)
-                for name in missing:
-                    print(f"  MISSING {name}")
-                    problems.append(f"{map_name}/{bot}-{race_key}: {name}")
-
-    print()
-    if problems:
-        print("problems:")
-        for line in problems:
-            print(" ", line)
-        return 1
-    print("all renders collected in", OUT_DIR)
-    return 0
+    if not problems:
+        print(f"all {len(maps)} maps identical")
+        return 0
+    ulp = {m: [r for r, v, _ in rs if v == "ULP"] for m, rs in problems.items()}
+    other = {m: [(r, v, h) for r, v, h in rs if v != "ULP"] for m, rs in problems.items()}
+    other = {m: rs for m, rs in other.items() if rs}
+    print(f"{len(maps)} maps checked, {len(problems)} differ "
+          f"({len(ulp)} ULP only, {len(other)} other)")
+    for name, races in sorted(ulp.items()):
+        if name not in other:
+            print(f"ULP  {name}: {' '.join(sorted(races))}")
+    for name, rows in sorted(other.items()):
+        for race, verdict, head in rows:
+            print(f"{verdict}  {name}/{race}")
+            for line in head:
+                print(line)
+    return 1 if other else 0
 
 
 if __name__ == "__main__":
