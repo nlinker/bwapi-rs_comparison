@@ -30,6 +30,8 @@ msvc_sort_cpp/Release/
 bwapi/include/output.txt
 *.tlog
 *.lastbuildstate
+*.Build.CppClean.log
+*.vcxproj.FileListAbsolute.txt
 *.dll.recipe
 *.dll
 *.exe
