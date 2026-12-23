@@ -14,8 +14,11 @@ pub fn dump(cx: Context<'_, '_>) {
     let (width, height) = (game.map_width(), game.map_height());
 
     let mut out = String::new();
-    let map_file = game.map_file_name().into_bytes();
-    let map_file = String::from_utf8_lossy(&map_file);
+    // The group-qualified name of the map the harness runs (PARITY_MAP), or
+    // what the game reports: the tests of BWEM-community look their maps up
+    // by the qualified name.
+    let map_file = std::env::var("PARITY_MAP")
+        .unwrap_or_else(|_| String::from_utf8_lossy(&game.map_file_name().into_bytes()).into_owned());
     writeln!(out, "fixture 1").unwrap();
     writeln!(out, "map {map_file}").unwrap();
     let hash = game.map_hash().into_bytes();
