@@ -122,10 +122,16 @@ void DumpModule::dump() const
         snprintf(buffer, sizeof buffer, "%.9f", value);
         return std::string(buffer);
     };
+    // The bits of the angle quantized through the printed 9-digit text:
+    // the last-bit libm difference of the port's atan2 must not reach the
+    // fixtures, and both sides print the same 9 digits, so the round trip
+    // gives both the same double.
     auto angleBits = [](double value) {
+        char buffer[64];
+        snprintf(buffer, sizeof buffer, "%.9f", value);
+        const double rounded = strtod(buffer, nullptr);
         unsigned long long bits;
-        std::memcpy(&bits, &value, sizeof bits);
-        char buffer[32];
+        std::memcpy(&bits, &rounded, sizeof bits);
         snprintf(buffer, sizeof buffer, "%016llx", bits);
         return std::string(buffer);
     };

@@ -237,6 +237,12 @@ impl Canvas {
 /// Microwave writes the same dump in C++: the two must agree line by line.
 /// The wall is the preset of `WallSpec::natural`, the blocks are found after
 /// it, exactly as the Microwave dump does.
+/// Bits of the angle round-tripped through the printed 9 digits: the text
+/// matches the C++ side, and the last libm bit must not reach the fixtures.
+fn angle_bits(value: f64) -> u64 {
+    format!("{value:.9}").parse::<f64>().unwrap().to_bits()
+}
+
 pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
     let game = cx.game();
     let me = game.self_player().expect("the bot plays a match, not a replay");
@@ -354,7 +360,7 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
             slot(station.medium_slot()),
             station.defense_angle(),
             tiles(station.defenses().iter().copied()),
-            station.defense_angle().to_bits(),
+            angle_bits(station.defense_angle()),
         ));
     }
 
@@ -397,7 +403,7 @@ pub fn dump_bweb(cx: Context<'_, '_>, map: &Map) {
             defenses.join(" / "),
             wall.choke_point().index(),
             wall.area().get(),
-            wall.defense_angle().to_bits(),
+            angle_bits(wall.defense_angle()),
         ));
     }
     // The searches of the fixture answers: JPS over the units, between the
