@@ -24,5 +24,7 @@ public:
     void onFrame() override;
 
     void dump() const;
+#if defined(PARITY_OVERLAYS)
     void renderOverlays() const;
+#endif
 };

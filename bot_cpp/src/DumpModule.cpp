@@ -5,7 +5,9 @@
 #include "BWEB.h"
 
 #include <objidl.h>
+#if defined(PARITY_OVERLAYS)
 #include <gdiplus.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -15,7 +17,9 @@
 #include <string>
 #include <vector>
 
+#if defined(PARITY_OVERLAYS)
 #pragma comment(lib, "gdiplus.lib")
+#endif
 
 using namespace BWEB;
 
@@ -91,9 +95,11 @@ void DumpModule::onFrame()
     {
         dumped = true;
         dump();
+#if defined(PARITY_OVERLAYS)
         const char * overlays = std::getenv("DRAW_MAP_OVERLAYS");
         if (overlays != nullptr && std::strcmp(overlays, "0") != 0)
             renderOverlays();
+#endif
     }
 }
 
@@ -425,7 +431,10 @@ void DumpModule::dump() const
 // the natural and the third use the testbot algorithm ( Microwave picked
 // them through InformationManager, which is what once made Benzene differ
 // in 104 pixels of the base boxes ).
+// PARITY_OVERLAYS switches the whole section off: the Linux cross build
+// has no gdiplus and does not need the PNGs.
 // ---------------------------------------------------------------------------
+#if defined(PARITY_OVERLAYS)
 namespace
 {
     using OverlayCanvas = Gdiplus::Bitmap;
@@ -634,3 +643,4 @@ void DumpModule::renderOverlays() const
     }
     Gdiplus::GdiplusShutdown(gdiplusToken);
 }
+#endif

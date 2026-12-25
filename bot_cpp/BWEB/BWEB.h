@@ -72,6 +72,9 @@ namespace BWEB::Map {
     std::pair<BWAPI::Position, BWAPI::Position> perpendicularLine(std::pair<BWAPI::Position, BWAPI::Position>, double);
 
     /// Returns the angle of a pair of BWAPI::Point in degrees.
+    // Local patch: gcc parses member bodies eagerly, so the two-argument
+    // overload below must be declared before the pair overload calls it.
+    template <class T> double getAngle(T p1, T p2);
     template <class T> //
     double getAngle(std::pair<T, T> p)
     {

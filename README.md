@@ -8,6 +8,46 @@ The project to compare behavior between C++ projects
 ...And theirs Rust ports in the `sdk` branch of `bwapi-rs`
 https://github.com/nlinker/bwapi-rs/tree/sdk
 
+
+## Build bots
+
+### Windows
+
+Global build dependencies:
+- For C++ `winget install Microsoft.WindowsSDK.10.0.22000`
+- For Rust: `rustup target add i686-pc-windows-msvc`
+
+To build bot_c.dll run the following (powershell) command, or change to cmd syntax. Correct the paths for your case
+```ps
+& "C:\Program Files\Microsoft Visual Studio\2022\Community\Msbuild\Current\Bin\MSBuild.exe" `
+  D:\scai\comparison\bot_cpp\bot_c.vcxproj `
+  /p:Configuration=Release /p:Platform=Win32 /m /nologo
+```
+
+To build bot_rs.dll run the following command
+```ps
+cd D:\scai\comparison\bot_rs
+cargo build --release --target i686-pc-windows-msvc
+```
+
+### Linux
+
+Example for Ubuntu, at first you need to install MinGW (it is needed 0.5Gb space):
+```sh
+sudo apt install g++-mingw-w64-i686 binutils-mingw-w64-i686
+```
+
+To build bot_c.dll under Linux
+```sh
+TODO
+``` 
+
+To build bot_rs.dll under Linux
+```sh
+TODO
+```
+
+
 ## The method
 
 For BWEM + BWEB the `bot_cpp` is created, it is normal C++ AIModule
