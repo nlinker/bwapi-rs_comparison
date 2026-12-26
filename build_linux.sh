@@ -41,7 +41,9 @@ CARGO="${CARGO:-$HOME/.cargo/bin/cargo}"
 [ -x "$CARGO" ] || CARGO="$(command -v cargo || true)"
 [ -n "$CARGO" ] || { echo "ERROR: cargo missing" >&2; exit 1; }
 "$CARGO" xwin --version > /dev/null 2>&1 \
-    || { echo "ERROR: cargo-xwin missing (docs/read/25)" >&2; exit 1; }
+    || { echo "ERROR: cargo-xwin missing - the cargo subcommand," >&2
+         echo "  not the xwin splat tool. Install: cargo install cargo-xwin --locked" >&2
+         exit 1; }
 
 # rustup target for the toolchain a project pins (or the default)
 target_add() {
