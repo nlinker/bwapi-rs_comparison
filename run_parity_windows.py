@@ -90,14 +90,18 @@ def map_names(maps: list[Path]) -> dict[Path, str]:
     }
 
 
-def prepare_template() -> None:
-    """Refreshes the template worker: fresh bot dlls, no replay saving.
-    Every combo runs in its own copy of this directory."""
+def prepare_template(bots: list[str]) -> None:
+    """Refreshes the template worker: fresh dlls of the selected bots,
+    no replay saving. Every combo runs in its own copy of this directory."""
     ai = WORKER_TEMPLATE / "bwapi-data" / "ai"
     ai.mkdir(parents=True, exist_ok=True)
     if not BWAPI_DLL.is_file():
         raise SystemExit(f"missing BWAPI.dll in the template: {BWAPI_DLL}")
-    for bot in BOTS.values():
+    for name in bots:
+        bot = BOTS[name]
+        if not bot["source"].is_file():
+            raise SystemExit(f"missing bot dll, build it first: "
+                             f"{bot['source']}")
         shutil.copy2(bot["source"], ai / bot["dll"])
     ini = WORKER_TEMPLATE / "bwapi-data" / "bwapi.ini"
     text = ini.read_text(encoding="utf-8")
@@ -247,7 +251,6 @@ def main() -> int:
     MAX_FRAMES = args.max_frames
 
     TMP_ROOT.mkdir(exist_ok=True)
-    prepare_template()
 
     maps = sorted(p for p in MAPS_ROOT.rglob("*")
                   if p.suffix.lower() in (".scx", ".scm")
@@ -258,6 +261,7 @@ def main() -> int:
     names = map_names(maps)
     bots = [*BOTS] if args.bot == "all" else [args.bot]
     races = [*RACES] if args.race == "all" else [args.race]
+    prepare_template(bots)
     jobs = [(bot, race, map_path, names[map_path])
             for map_path in maps for race in races for bot in bots]
     say(f"{len(maps)} maps x {len(races)} races x {len(bots)} bots"
