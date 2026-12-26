@@ -12,7 +12,9 @@
 # winehq, vcrun2015, corretto).
 #
 # --shallow: starcraft:game already exists - build only the top layer,
-# no internet needed.
+# no internet needed. --no-cache: ignore the build cache everywhere
+# (a stale cache from an old daemon state fails builds with
+# "libc.so.6: Permission denied" under a RUN as a non-root image user).
 #
 # Other inputs:
 #   bwh.exe - our bwheadless fork build, not committed: build it with
@@ -33,12 +35,21 @@ SC_DOCKER="${SC_DOCKER:-$(pwd)/../3rdparty/sc-docker}"
 ZIP_URL="https://davechurchill.ca/starcraft/files/Starcraft_1161.zip"
 
 SHALLOW=0
-if [ "${1:-}" = "--shallow" ]; then
-    SHALLOW=1
-elif [ -n "${1:-}" ]; then
-    echo "usage: build_docker.sh [--shallow]" >&2
-    exit 1
-fi
+NOCACHE=0
+for arg in "$@"; do
+    case "$arg" in
+        --shallow)  SHALLOW=1 ;;
+        --no-cache) NOCACHE=1 ;;
+        *) echo "usage: build_docker.sh [--shallow] [--no-cache]" >&2; exit 1 ;;
+    esac
+done
+# Layers cached by an older daemon state can carry host-side permissions
+# the current rootless daemon will not pass through: the first RUN as a
+# non-root image user then dies with "libc.so.6: Permission denied".
+# --no-cache sidesteps such a poisoned cache without pruning it for
+# every other build; also the way to force a verifiably clean rebuild.
+CACHE_FLAGS=()
+((NOCACHE)) && CACHE_FLAGS=(--no-cache)
 
 if [ ! -f "$BWH" ]; then
     echo "missing $BWH - build the bwheadless fork first (bwheadless-rs)" >&2
@@ -77,10 +88,10 @@ else
     # wine -> bwapi -> java, then the game layer over the unpacked zip
     BUILD_ARGS="--build-arg BOT_UID=${BOT_UID:-2001} --build-arg STARCRAFT_UID=${STARCRAFT_UID:-$(id -u)}"
     (cd "$SC_DOCKER/docker" \
-        && docker build $BUILD_ARGS -f dockerfiles/wine.dockerfile  -t starcraft:wine  . \
-        && docker build $BUILD_ARGS -f dockerfiles/bwapi.dockerfile -t starcraft:bwapi . \
-        && docker build $BUILD_ARGS -f dockerfiles/java.dockerfile  -t starcraft:java  .)
-    (cd "$LOCAL" && docker build $BUILD_ARGS -f game.dockerfile -t "$BASE" .)
+        && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/wine.dockerfile  -t starcraft:wine  . \
+        && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/bwapi.dockerfile -t starcraft:bwapi . \
+        && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/java.dockerfile  -t starcraft:java  .)
+    (cd "$LOCAL" && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f game.dockerfile -t "$BASE" .)
 fi
 
 CTX="$(mktemp -d)"
@@ -89,5 +100,5 @@ cp docker/snp/battle.snp docker/snp/standard.snp docker/snp/SNP_DirectIP.snp "$C
 cp "$BWH" "$CTX/bwh.exe"
 cp docker/starcraft-single.dockerfile "$CTX/Dockerfile"
 
-docker build --build-arg BASE="$BASE" -t "$TAG" "$CTX"
+docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} --build-arg BASE="$BASE" -t "$TAG" "$CTX"
 echo "OK: $TAG from $BASE"
