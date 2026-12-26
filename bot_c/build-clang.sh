@@ -50,7 +50,7 @@ CXXFLAGS=(
     /nologo
     /c
     /EHsc
-    /std:c++17
+    /std:c++20
     /MT
     /O2
 

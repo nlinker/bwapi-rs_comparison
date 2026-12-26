@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <format>
 #include <set>
 #include <string>
 #include <vector>
@@ -123,23 +124,21 @@ void DumpModule::dump() const
         return all;
     };
     auto slot = [&](BWAPI::TilePosition t) { return t.isValid() ? tile(t) : std::string("-"); };
+    // %.9f was here before std::format: both round correctly, the
+    // printed digits - and so the dumps - stay identical
     auto angle = [](double value) {
-        char buffer[64];
-        snprintf(buffer, sizeof buffer, "%.9f", value);
-        return std::string(buffer);
+        return std::format("{:.9f}", value);
     };
     // The bits of the angle quantized through the printed 9-digit text:
     // the last-bit libm difference of the port's atan2 must not reach the
     // fixtures, and both sides print the same 9 digits, so the round trip
     // gives both the same double.
     auto angleBits = [](double value) {
-        char buffer[64];
-        snprintf(buffer, sizeof buffer, "%.9f", value);
-        const double rounded = strtod(buffer, nullptr);
+        const std::string text = std::format("{:.9f}", value);
+        const double rounded = std::strtod(text.c_str(), nullptr);
         unsigned long long bits;
         std::memcpy(&bits, &rounded, sizeof bits);
-        snprintf(buffer, sizeof buffer, "%016llx", bits);
-        return std::string(buffer);
+        return std::format("{:016x}", bits);
     };
 
     // The hash of the fixture answers: FNV-1a over the little-endian bytes
@@ -152,9 +151,7 @@ void DumpModule::dump() const
                 h ^= static_cast<unsigned char>(value >> (i * 8));
                 h *= 0x0100000001b3ULL;
             }
-        char buffer[32];
-        snprintf(buffer, sizeof buffer, "%016llx", h);
-        return std::string(buffer);
+        return std::format("{:016x}", h);
     };
     auto gridLine = [&](std::ostream & out, const std::string & name,
                         const std::vector<long long> & values) {
