@@ -4,10 +4,10 @@ pristine C++ BWEM+BWEB dump bot), one headless --single match per combo,
 N workers in parallel. The map set mirrors bwapi-rs/maps automatically
 (sync_maps.py) before the run starts.
 
-    python parity_run.py                  # all combos, 8 workers
-    python parity_run.py -w 16            # all combos, 16 workers
-    python parity_run.py Benzene          # maps whose path matches
-    python parity_run.py --bot bot_rs     # one bot
+    python run_parity_windows.py                  # all combos, 8 workers
+    python run_parity_windows.py -w 16            # all combos, 16 workers
+    python run_parity_windows.py Benzene          # maps whose path matches
+    python run_parity_windows.py --bot bot_rs     # one bot
 
 Every combo runs in its own throwaway copy of worker_template under
 tmp/worker_<random>, deleted after the artifacts are collected. Results
