@@ -56,6 +56,7 @@ CXXFLAGS=(
 
     /DBUILD_DEBUG=0
     /DNOMINMAX
+    /DPARITY_OVERLAYS
     /DWIN32
     /D_WIN32_WINNT=0x0501
     /DNTDDI_VERSION=0x05010300
@@ -178,6 +179,7 @@ if ! "$CLANG" \
     "$OUT"/obj/*.obj \
     /link \
     /MACHINE:X86 \
+    gdiplus.lib \
     /OUT:"$OUT/bot_c.dll" \
     /LIBPATH:"$XWIN/crt/lib/x86" \
     /LIBPATH:"$XWIN/sdk/lib/ucrt/x86" \
