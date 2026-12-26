@@ -13,7 +13,7 @@ classification:
 
     python run_comparison.py               # all maps
     python run_comparison.py Benzene       # maps whose path matches
-    python run_comparison.py --maps output_maps_5aadc2c3   # another results tree
+    python run_comparison.py --dir output_maps_5aadc2c3    # another results tree
 """
 
 import argparse
@@ -78,10 +78,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filter", nargs="?", default="",
                         help="maps whose path contains this, case-insensitive")
-    parser.add_argument("--maps", type=Path, default=DEFAULT_DIR,
+    parser.add_argument("--dir", type=Path, default=DEFAULT_DIR,
                         help="results tree to compare (default: output_maps)")
     args = parser.parse_args()
-    OUT_DIR = args.maps.resolve()
+    OUT_DIR = args.dir.resolve()
 
     maps = sorted(d for d in OUT_DIR.rglob("*")
                   if d.is_dir() and any((d / f"bot_c-{r}").is_dir() for r in RACES))
