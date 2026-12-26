@@ -52,7 +52,7 @@ void DumpModule::onStart()
     for (int s = 0; s < 64; ++s)
     {
         seed = 1000u + s;
-        const int n[2] = { 1 + lcg() % 8, 1 + lcg() % 8 };
+        const int n[2] = { int(1 + lcg() % 8), int(1 + lcg() % 8) };
         const int frames = frameChoices[lcg() % 4];
         const bool splash = lcg() % 2 != 0;
 

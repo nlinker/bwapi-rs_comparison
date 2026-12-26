@@ -43,7 +43,8 @@ BWAPI_DLL = WORKER_TEMPLATE / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
 OUT_DIR = COMPARISON / "output_maps"
 
-# The artifact names each bot produces inside its bwapi-data.
+# The artifact names each bot produces inside its bwapi-data. race_file
+# marks the per-race bweb dump; bots without it are race-independent.
 BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
     "bot_rs": {
@@ -51,6 +52,7 @@ BOTS = {
         "source": COMPARISON / "bot_rs" / "target" / "i686-pc-windows-msvc"
         / "release" / "bot_rs.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt", "fixture.txt"],
+        "race_file": True,
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same
     # overlay PNGs (DRAW_MAP_OVERLAYS)
@@ -58,6 +60,15 @@ BOTS = {
         "dll": "bot_c.dll",
         "source": COMPARISON / "bot_c" / "Release" / "bot_c.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
+        "race_file": True,
+    },
+    # the upstream FAP (N00byEdge/FAP) scenario dumper: 64 deterministic
+    # fights built from the map, fap.txt
+    "fap_c": {
+        "dll": "fap_c.dll",
+        "source": COMPARISON / "fap_c" / "Release" / "fap_c.dll",
+        "artifacts": ["fap.txt"],
+        "race_file": False,
     },
 }
 RACES = {"zerg": "Z", "terran": "T", "protoss": "P"}
@@ -109,12 +120,18 @@ def prepare_template(bots: list[str]) -> None:
     ini.write_text(text, encoding="utf-8", newline="\n")
 
 
+def combo_artifacts(bot: str, race_key: str) -> list[str]:
+    """The files a combo must leave in its bwapi-data."""
+    return BOTS[bot]["artifacts"] + (
+        [RACE_FILE[race_key]] if BOTS[bot]["race_file"] else [])
+
+
 def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
               timeout: int) -> dict:
     """One match; returns the meta record."""
     data = worker / "bwapi-data"
     dll = data / "ai" / BOTS[bot]["dll"]
-    artifacts = [*BOTS[bot]["artifacts"], RACE_FILE[race_key]]
+    artifacts = combo_artifacts(bot, race_key)
     for name in artifacts:
         (data / name).unlink(missing_ok=True)
 
@@ -178,8 +195,8 @@ def collect(worker: Path, meta: dict, dst: Path) -> list[str]:
 def done(bot: str, dst: Path, race_key: str) -> bool:
     """Resume check: every artifact of this combo already collected.
     A crash on the way out counts too - the artifacts decide."""
-    wanted = [*BOTS[bot]["artifacts"], RACE_FILE[race_key]]
-    return all((dst / name).is_file() for name in wanted)
+    return all((dst / name).is_file()
+               for name in combo_artifacts(bot, race_key))
 
 
 def worker_loop(jobs: list[tuple], results: dict) -> None:
