@@ -58,6 +58,12 @@ dumps into the sdk test fixtures automatically. The race dumps are then
 fed by hand:
 
 ```
-python make_fixtures.py bot_rs    # race dumps -> tests/data/*/bweb.<race>.txt
+python make_fixtures.py bot_rs                  # race dumps + answers -> data/
+python make_fixtures.py bot_rs --out data-new   # same, into data-new/
+# then you can copy the tree into ../bwapi-rs/crates/sdk/tests/data
+```
+
+Regenerate fixtures in bwapi-rs
+```
 cd ../bwapi-rs && TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk
 ```

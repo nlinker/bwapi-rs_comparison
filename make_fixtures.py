@@ -7,6 +7,8 @@ regenerate them offline).
 
     python make_fixtures.py bot_c                   # from output_maps/ to data/
     python make_fixtures.py bot_rs --out data_bot_rs
+    # data/ is a fixture-shaped tree: copy it into
+    # ../bwapi-rs/crates/sdk/tests/data to feed the sdk tests
 """
 
 import argparse
@@ -15,8 +17,9 @@ import sys
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-# the two project roots, as parameters: override per host (docker, CI)
-BWAPI_RS = Path(r"D:\scai\bwapi-rs")
+# the bwapi-rs checkout next to this repo; its tests/data is the source
+# of the race-independent answers the live game cannot regenerate
+BWAPI_RS = COMPARISON.parent / "bwapi-rs"
 DATA = BWAPI_RS / "crates" / "sdk" / "tests" / "data"
 
 MAPS = COMPARISON / "output_maps"
