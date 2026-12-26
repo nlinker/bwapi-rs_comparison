@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
-"""Byte-compare the Linux docker dumps against the MSVC reference tree.
+"""Byte-compare the Linux docker dumps against the Windows reference tree.
 
-compare_linux.py [filter-substring]
-Walks output_maps_msvc/<map>/bot_c-<race>/bweb.<race>.txt and diffs the
-matching file from output_maps_linux. Prints one line per mismatch class,
-exit 1 if anything differs or is missing.
+compare_linux.py [--bot bot_c|bot_rs] [filter-substring]
+
+bot_c   diffs output_maps_msvc/<map>/bot_c-<race>/bweb.<race>.txt
+bot_rs  diffs output_maps_msvc_rs/<map>/bot_rs-<race>/{bweb.<race>.txt,
+        walk.txt, fixture.txt} - everything but the PNGs, whose encoders
+        differ across hosts (pixel-level diff is png_diff.py's job).
+The reference trees are copies of the Windows comparison/output_maps,
+see docs/read/25 for the one-time transfer. Prints one line per combo
+class, exit 1 if anything differs or is missing.
 """
+import argparse
 import hashlib
 import sys
 from pathlib import Path
 
 HOME = Path.home()
-MSVC = HOME / "scai/output_maps_msvc"
+BOTS = {
+    "bot_c": (HOME / "scai/output_maps_msvc", ["bweb"]),
+    "bot_rs": (HOME / "scai/output_maps_msvc_rs", ["bweb", "walk", "fixture"]),
+}
 LINUX = HOME / "scai/output_maps_linux"
 
 
@@ -20,14 +29,19 @@ def digest(path):
 
 
 def main():
-    filter_text = sys.argv[1] if len(sys.argv) > 1 else None
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bot", choices=[*BOTS], default="bot_c")
+    parser.add_argument("filter", nargs="?", default="")
+    args = parser.parse_args()
+
+    ref_root, prefixes = BOTS[args.bot]
     ok = diff = missing = 0
     failing = []
-    for ref in sorted(MSVC.rglob("bweb.*.txt")):
-        if "bot_c" not in ref.parent.name:
+    for ref in sorted(ref_root.rglob(f"{args.bot}-*/*.txt")):
+        if not ref.name.startswith(tuple(prefixes)):
             continue
-        rel = ref.relative_to(MSVC)
-        if filter_text and filter_text not in rel.as_posix():
+        rel = ref.relative_to(ref_root)
+        if args.filter and args.filter not in rel.as_posix():
             continue
         mine = LINUX / rel
         if not mine.is_file():
@@ -39,7 +53,7 @@ def main():
         else:
             diff += 1
             failing.append(f"DIFF {rel}")
-    print(f"OK {ok}  DIFF {diff}  MISSING {missing}")
+    print(f"[{args.bot}] OK {ok}  DIFF {diff}  MISSING {missing}")
     for line in failing[:40]:
         print(line)
     if diff or missing:
