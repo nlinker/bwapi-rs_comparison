@@ -9,16 +9,19 @@ N workers in parallel. The map set mirrors bwapi-rs/maps automatically
     python parity_run.py Benzene          # maps whose path matches
     python parity_run.py --bot bot_rs     # one bot
 
-Results land in the layout run_comparison.py --compare already reads:
+Every combo runs in its own throwaway copy of worker_template under
+tmp/worker_<random>, deleted after the artifacts are collected. Results
+land in the layout run_comparison.py --compare already reads:
 comparison/<map>/<bot>-<race>/{bweb.<race>.txt, map-overlay*.png} plus a
-meta.json (exit, frames, wall). A combo whose meta.json records a zero
-exit and a complete dump is skipped, so an interrupted run resumes.
+meta.json (exit, frames, wall). A combo whose dumps are already complete
+is skipped, so an interrupted run resumes.
 """
 
 import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -32,10 +35,13 @@ COMPARISON = Path(__file__).resolve().parent
 # mirrors bwapi-rs/maps (the canonical repo copy) into them.
 SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 MAPS_ROOT = SCBW / "maps" / "allmaps"
-BWAPI_DLL = COMPARISON / "worker01" / "bwapi-data" / "BWAPI.dll"
+# the template every combo copies into tmp/ under a random name; the copy
+# is deleted after a successful run, kept for post-mortem on a give-up
+WORKER_TEMPLATE = COMPARISON / "worker_template"
+TMP_ROOT = COMPARISON / "tmp"
+BWAPI_DLL = WORKER_TEMPLATE / "bwapi-data" / "BWAPI.dll"
 BWH = COMPARISON / "bwh.exe"
 OUT_DIR = COMPARISON / "output_maps"
-WORKERS_ROOT = COMPARISON
 
 # The artifact names each bot produces inside its bwapi-data.
 BOTS = {
@@ -84,20 +90,19 @@ def map_names(maps: list[Path]) -> dict[Path, str]:
     }
 
 
-def prepare_worker(index: int) -> Path:
-    """A worker directory with both bot dlls and its own ini."""
-    root = WORKERS_ROOT / f"worker{index:02d}"
-    ai = root / "bwapi-data" / "ai"
+def prepare_template() -> None:
+    """Refreshes the template worker: fresh bot dlls, no replay saving.
+    Every combo runs in its own copy of this directory."""
+    ai = WORKER_TEMPLATE / "bwapi-data" / "ai"
     ai.mkdir(parents=True, exist_ok=True)
-    if not (root / "bwapi-data" / "BWAPI.dll").is_file():
-        shutil.copy2(BWAPI_DLL, root / "bwapi-data" / "BWAPI.dll")
+    if not BWAPI_DLL.is_file():
+        raise SystemExit(f"missing BWAPI.dll in the template: {BWAPI_DLL}")
     for bot in BOTS.values():
         shutil.copy2(bot["source"], ai / bot["dll"])
-    ini = root / "bwapi-data" / "bwapi.ini"
+    ini = WORKER_TEMPLATE / "bwapi-data" / "bwapi.ini"
     text = ini.read_text(encoding="utf-8")
     text = re.sub(r"(?m)^;?\s*save_replay.*$", "", text)
     ini.write_text(text, encoding="utf-8", newline="\n")
-    return root
 
 
 def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
@@ -167,22 +172,13 @@ def collect(worker: Path, meta: dict, dst: Path) -> list[str]:
 
 
 def done(bot: str, dst: Path, race_key: str) -> bool:
-    """Resume check: a recorded clean finish with every artifact."""
-    meta_file = dst / "meta.json"
-    if not meta_file.is_file():
-        return False
-    try:
-        meta = json.loads(meta_file.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return False
-    if meta.get("exit") not in (0, TEARDOWN_CRASH):
-        return False
+    """Resume check: every artifact of this combo already collected.
+    A crash on the way out counts too - the artifacts decide."""
     wanted = [*BOTS[bot]["artifacts"], RACE_FILE[race_key]]
     return all((dst / name).is_file() for name in wanted)
 
 
-def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
-    worker = prepare_worker(index)
+def worker_loop(jobs: list[tuple], results: dict) -> None:
     while True:
         with queue_lock:
             if not jobs:
@@ -193,31 +189,42 @@ def worker_loop(index: int, jobs: list[tuple], results: dict) -> None:
             with queue_lock:
                 results["skipped"] += 1
             continue
-        for attempt in range(1, ATTEMPTS + 1):
-            meta = run_combo(worker, bot, race_key, map_path, RUN_TIMEOUT)
-            meta["attempts"] = attempt
-            missing = collect(worker, meta, dst)
-            if not missing and meta["exit"] in (0, TEARDOWN_CRASH):
-                if meta["exit"] == TEARDOWN_CRASH:
-                    # the work is done; BWAPI itself walks into an access
-                    # violation on the way out
-                    say(f"TEARDOWN {name}/{bot}-{race_key}: dump complete, "
-                        f"exit {TEARDOWN_CRASH:#x}")
-                with queue_lock:
-                    results["ok"] += 1
-                break
-            say(f"RETRY {name}/{bot}-{race_key}: attempt {attempt}, "
-                f"exit {meta['exit']}"
-                f"{'' if not missing else ', missing ' + ','.join(missing)}")
-        else:
-            meta["permanent"] = True
-            (dst / "meta.json").write_text(
-                json.dumps(meta, indent=2), encoding="utf-8")
-            with results_lock:
-                results["failed"] += 1
-                results["failures"].append(
-                    f"{name}/{bot}-{race_key}: exit {meta['exit']}"
+        worker = TMP_ROOT / f"worker_{secrets.token_hex(4)}"
+        shutil.copytree(WORKER_TEMPLATE, worker)
+        missing = []
+        try:
+            for attempt in range(1, ATTEMPTS + 1):
+                meta = run_combo(worker, bot, race_key, map_path, RUN_TIMEOUT)
+                meta["attempts"] = attempt
+                missing = collect(worker, meta, dst)
+                if not missing:
+                    # the artifacts decide; BWAPI itself walks into an
+                    # access violation on the way out of some runs
+                    if meta["exit"] == TEARDOWN_CRASH:
+                        say(f"TEARDOWN {name}/{bot}-{race_key}: dump "
+                            f"complete, exit {TEARDOWN_CRASH:#x}")
+                    elif meta["exit"] != 0:
+                        say(f"CRASHED {name}/{bot}-{race_key}: dump "
+                            f"complete, exit {meta['exit']}")
+                    with queue_lock:
+                        results["ok"] += 1
+                    break
+                say(f"RETRY {name}/{bot}-{race_key}: attempt {attempt}, "
+                    f"exit {meta['exit']}"
                     f"{'' if not missing else ', missing ' + ','.join(missing)}")
+            else:
+                meta["permanent"] = True
+                (dst / "meta.json").write_text(
+                    json.dumps(meta, indent=2), encoding="utf-8")
+                with results_lock:
+                    results["failed"] += 1
+                    results["failures"].append(
+                        f"{name}/{bot}-{race_key}: exit {meta['exit']}"
+                        f"{'' if not missing else ', missing ' + ','.join(missing)}"
+                        f", kept {worker.name}")
+        finally:
+            if not missing:
+                shutil.rmtree(worker, ignore_errors=True)
 
 
 def main() -> int:
@@ -239,6 +246,9 @@ def main() -> int:
     args = parser.parse_args()
     MAX_FRAMES = args.max_frames
 
+    TMP_ROOT.mkdir(exist_ok=True)
+    prepare_template()
+
     maps = sorted(p for p in MAPS_ROOT.rglob("*")
                   if p.suffix.lower() in (".scx", ".scm")
                   and args.filter.lower() in str(p.relative_to(MAPS_ROOT)).lower())
@@ -255,9 +265,8 @@ def main() -> int:
 
     results = {"ok": 0, "failed": 0, "skipped": 0, "failures": []}
     started = time.monotonic()
-    threads = [threading.Thread(target=worker_loop,
-                                args=(i + 1, jobs, results))
-               for i in range(min(args.workers, len(jobs)))]
+    threads = [threading.Thread(target=worker_loop, args=(jobs, results))
+               for _ in range(min(args.workers, len(jobs)))]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -273,7 +282,6 @@ def main() -> int:
             say(f"GAVE UP {line}")
         return 1
     return 0
-    return 1 if results["failed"] else 0
 
 
 if __name__ == "__main__":

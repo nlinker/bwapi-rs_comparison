@@ -9,23 +9,21 @@ data_bot_c/
 data_bot_rs/
 data/
 
-# worker instances: worker01 is the template, the rest are generated
-worker0[2-9]/
-worker1[0-9]/
-worker[2-9][0-9]/
+# per-combo scratch copies of worker_template, deleted after success
+tmp/
 
 # everything the workers produce or receive at runtime
-worker01/bwapi-data/ai/*.dll
-worker01/bwapi-data/*.dll
-worker01/bwapi-data/*.log
-worker01/bwapi-data/*.txt
-worker01/bwapi-data/*.png
-worker01/run.log
-worker01/maps/
+worker_template/bwapi-data/ai/*.dll
+worker_template/bwapi-data/*.dll
+worker_template/bwapi-data/*.log
+worker_template/bwapi-data/*.txt
+worker_template/bwapi-data/*.png
+worker_template/run.log
+worker_template/maps/
 
 # C++ build artifacts
-bot_cpp/Release/
-fap_cpp/Release/
+bot_c/Release/
+fap_c/Release/
 msvc_sort_cpp/Release/
 bwapi/include/output.txt
 *.tlog
@@ -41,10 +39,10 @@ bwapi/include/output.txt
 *.lib
 *.pdb
 # the BWAPI import library the C++ bots link against
-!bot_cpp/bwapi/lib/BWAPILIB.lib
-!fap_cpp/bwapi/lib/BWAPILIB.lib
+!bot_c/bwapi/lib/BWAPILIB.lib
+!fap_c/bwapi/lib/BWAPILIB.lib
 # the runtime the whole comparison runs on (BWAPI 4.4.0.5016)
-!worker01/bwapi-data/BWAPI.dll
+!worker_template/bwapi-data/BWAPI.dll
 
 # deployed launcher, built by bwheadless-rs
 bwh.exe
