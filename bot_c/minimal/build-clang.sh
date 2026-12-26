@@ -13,7 +13,7 @@ clang-22 --driver-mode=cl \
     /std:c++17 \
     /MT \
     /O2 \
-    -I"$HOME/scai/comparison/bot_cpp/bwapi/include" \
+    -I"$HOME/scai/comparison/bot_c/bwapi/include" \
     -imsvc "$XWIN/crt/include" \
     -imsvc "$XWIN/sdk/include/ucrt" \
     -imsvc "$XWIN/sdk/include/um" \
@@ -25,4 +25,4 @@ clang-22 --driver-mode=cl \
     /libpath:"$XWIN/crt/lib/x86" \
     /libpath:"$XWIN/sdk/lib/ucrt/x86" \
     /libpath:"$XWIN/sdk/lib/um/x86" \
-    "$HOME/scai/comparison/bot_cpp/bwapi/lib/BWAPILIB.lib"
+    "$HOME/scai/comparison/bot_c/bwapi/lib/BWAPILIB.lib"

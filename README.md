@@ -20,7 +20,7 @@ Global build dependencies:
 To build bot_c.dll run the following (powershell) command, or change to cmd syntax. Correct the paths for your case
 ```ps
 & "C:\Program Files\Microsoft Visual Studio\2022\Community\Msbuild\Current\Bin\MSBuild.exe" `
-  D:\scai\comparison\bot_cpp\bot_c.vcxproj `
+  D:\scai\comparison\bot_c\bot_c.vcxproj `
   /p:Configuration=Release /p:Platform=Win32 /m /nologo
 ```
 
@@ -50,8 +50,8 @@ TODO
 
 ## The method
 
-For BWEM + BWEB the `bot_cpp` is created, it is normal C++ AIModule
-with the dependencies vendored, and it implements [DumpModule.cpp](bot_cpp/src/DumpModule.cpp)
+For BWEM + BWEB the `bot_c` is created, it is normal C++ AIModule
+with the dependencies vendored, and it implements [DumpModule.cpp](bot_c/src/DumpModule.cpp)
 so that once it is loaded into Starcraft, it dumps the following files:
 ```
 bweb.protoss.txt   // if race=Protoss is specified in bwapi.ini

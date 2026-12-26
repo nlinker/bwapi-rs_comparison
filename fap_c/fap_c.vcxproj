@@ -8,8 +8,8 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{8c6f3d20-4c5e-4f70-8d9b-2e3f4a5b6c7d}</ProjectGuid>
-    <RootNamespace>fap_cpp</RootNamespace>
-    <TargetName>fap_cpp</TargetName>
+    <RootNamespace>fap_c</RootNamespace>
+    <TargetName>fap_c</TargetName>
     <WindowsTargetPlatformVersion>10.0.22000.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

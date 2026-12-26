@@ -50,7 +50,7 @@ BOTS = {
     # overlay PNGs (DRAW_MAP_OVERLAYS)
     "bot_c": {
         "dll": "bot_c.dll",
-        "source": COMPARISON / "bot_cpp" / "Release" / "bot_c.dll",
+        "source": COMPARISON / "bot_c" / "Release" / "bot_c.dll",
         "artifacts": ["map-overlay.png", "map-overlay-area.png", "walk.txt"],
     },
 }
