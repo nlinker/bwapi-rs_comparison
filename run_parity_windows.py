@@ -199,6 +199,61 @@ def done(bot: str, dst: Path, race_key: str) -> bool:
                for name in combo_artifacts(bot, race_key))
 
 
+# The sdk test fixtures: a full bot_rs run (all races, no filter) ends
+# with merging the per-race fixture dumps into the input.txt files the
+# sdk tests replay - the race-independent head of one race, then the
+# start section of each race; the head must be the same in all three.
+FIXTURE_DATA = COMPARISON.parent / "bwapi-rs" / "crates" / "sdk" / "tests" / "data"
+FIXTURE_RACES = ("terran", "zerg", "protoss")
+
+
+def fixture_split(text: str) -> tuple[list[str], list[str]]:
+    """The lines before the first `start` section, and it."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("start "):
+            return lines[:i], lines[i:]
+    raise ValueError("no start section")
+
+
+def write_fixtures() -> None:
+    """Merges the bot_rs fixture dumps of the results tree into the sdk
+    test fixtures; maps with missing or inconsistent dumps are reported."""
+    written = same = failed = 0
+    for combo in sorted(OUT_DIR.rglob("bot_rs-terran")):
+        map_dir = combo.parent
+        rel = map_dir.relative_to(OUT_DIR)
+        try:
+            head = None
+            sections = []
+            for race in FIXTURE_RACES:
+                path = map_dir / f"bot_rs-{race}" / "fixture.txt"
+                if not path.is_file():
+                    raise FileNotFoundError(path)
+                this_head, section = fixture_split(
+                    path.read_text(encoding="utf-8"))
+                if head is None:
+                    head = this_head
+                elif this_head != head:
+                    raise ValueError(
+                        f"{path}: the race-independent part differs")
+                sections.append(section)
+            text = "\n".join(
+                head + [line for s in sections for line in s]) + "\n"
+            dst = FIXTURE_DATA / rel / "input.txt"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if not dst.is_file() or dst.read_text(encoding="utf-8") != text:
+                dst.write_text(text, encoding="utf-8", newline="\n")
+                written += 1
+            else:
+                same += 1
+        except (FileNotFoundError, ValueError) as e:
+            failed += 1
+            say(f"FIXTURE {rel.as_posix()}: {e}")
+    say(f"fixtures: {written} input files written, {same} unchanged"
+        f"{', ' + str(failed) + ' failed' if failed else ''}")
+
+
 def worker_loop(jobs: list[tuple], results: dict) -> None:
     while True:
         with queue_lock:
@@ -296,6 +351,8 @@ def main() -> int:
 
     print(f"\nok {results['ok']}, failed {results['failed']},"
           f" skipped {results['skipped']} in {wall:.0f}s")
+    if "bot_rs" in bots and not args.filter and set(races) == set(RACES):
+        write_fixtures()
     if results["failures"]:
         (OUT_DIR / "_failures.json").write_text(
             json.dumps(results["failures"], indent=2), encoding="utf-8")

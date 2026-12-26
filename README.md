@@ -2,11 +2,18 @@
 
 Byte-exact comparison of the BWAPI ports: the C++ originals (BWEM, BWEB,
 FAP, vendored as the `bot_c` and `fap_c` dumpers) against their Rust
-ports in the `sdk` branch of [bwapi-rs](https://github.com/nlinker/bwapi-rs/tree/sdk)
-(`bot_rs`). Every bot plays headless single-player matches on every map
+ports in the [my fork of bwapi-rs](https://github.com/nlinker/bwapi-rs) and
+[bwapi-rs upstream](https://github.com/RnDome/bwapi-rs) (`bot_rs`).
+Every bot plays headless single-player matches on every map
 as every race through `bwh` (bwheadless-rs); the dumps are compared byte
 to byte. Results land in `output_maps/<group>/<map>/<bot>-<race>/`,
 resumable, a combo is done when its artifacts are complete.
+
+Dependencies recap:
+
+- my fork [bwapi-rs](https://github.com/nlinker/bwapi-rs)
+- headless launcher [bwheadless-rs](https://github.com/nlinker/bwheadless-rs)
+- Starcraft Brood War [Dave Churchill's link](https://davechurchill.ca/starcraft/files/Starcraft_1161.zip)
 
 ## Windows
 
@@ -29,9 +36,10 @@ cargo-xwin (one-time setup in docs/read/25), docker, checkouts at
 
 ```
 bash build_linux.sh              # bot_c, fap_c (clang-xwin) + bot_rs, bwh (cargo-xwin)
-bash build-docker.sh             # starcraft:single (once, or after a bwh change)
-python3 run_parity_linux.py      # a container per combo -> ~/scai/output_maps_linux/
-python3 compare_linux.py         # md5 against the Windows reference dumps
+bash build_docker.sh             # starcraft:single (once, or after a bwh change)
+python3 run_parity_linux.py      # a container per combo -> output_maps/
+python3 run_comparison.py        # diff bot_rs against the bot_c reference
+python3 png_diff.py              # pixel-diff overlay PNGs (pip install pillow)
 ```
 
 ## The dumps
@@ -43,12 +51,13 @@ python3 compare_linux.py         # md5 against the Windows reference dumps
   replays them
 - `bot_rs`: the same artifacts produced through the Rust port
 
-## The fixtures of the sdk tests
+## The fixtures of the bwapi-rs sdk tests
 
-A full `bot_rs` run also feeds the sdk test fixtures:
+A full `bot_rs` run (all races, no filter) ends by merging its fixture
+dumps into the sdk test fixtures automatically. The race dumps are then
+fed by hand:
 
 ```
-python merge_fixtures.py          # fixture.txt -> tests/data/*/input.txt
 python make_fixtures.py bot_rs    # race dumps -> tests/data/*/bweb.<race>.txt
 cd ../bwapi-rs && TEST_MAPS=all UPDATE_ANSWERS=1 cargo test -p bwapi-sdk
 ```

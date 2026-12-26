@@ -85,4 +85,4 @@ done
 echo
 echo "All built. Run: python3 run_parity_linux.py"
 echo "Note: the docker image carries its own bwh.exe - rebuild it with"
-echo "build-docker.sh if you changed the launcher."
+echo "build_docker.sh if you changed the launcher."
