@@ -56,6 +56,11 @@ bash bot_c/build-clang.sh
 echo "[2/4] fap_c (clang i686-pc-windows-msvc)"
 bash fap_c/build-clang.sh
 
+# the MSVC STL headers of the xwin cache demand Clang >= 19: a bare
+# "clang-cl" resolves by PATH luck (the system one is 14) - pin the
+# versioned name, the same way the C++ bots pin clang-22
+export XWIN_CROSS_COMPILER="${XWIN_CROSS_COMPILER:-clang-cl-22}"
+
 echo "[3/4] bot_rs (cargo xwin)"
 (
     cd bot_rs
