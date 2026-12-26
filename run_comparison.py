@@ -98,7 +98,7 @@ def main() -> int:
                 continue
             text = {b: p.read_text(encoding="utf-8", errors="replace")
                     .splitlines() for b, p in paths.items()}
-            # the map line carries the file name the bot was told; equal dumps
+            # the map line carries the file name the bot was told. Equal dumps
             # can differ in it
             verdict, head = classify(
                 [l for l in text["bot_c"] if not l.startswith("map ")],

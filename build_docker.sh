@@ -6,7 +6,7 @@
 # our headless --single layer on top. The first run downloads the game
 # (davechurchill.ca Starcraft_1161.zip, the ICCUP install: its SNP
 # patches break BWAPI - the retail SNP files vendored in docker/snp
-# overlay them in the top layer); point STARCRAFT_ZIP at a local zip to
+# overlay them in the top layer). Point STARCRAFT_ZIP at a local zip to
 # skip the download. The sc-docker checkout at ../3rdparty/sc-docker is
 # cloned on demand. The wine/bwapi/java layers need the internet (apt,
 # winehq, vcrun2015, corretto).
@@ -19,7 +19,7 @@
 # Other inputs:
 #   bwh.exe - our bwheadless fork build, not committed: build it with
 #     bwheadless-rs and pass BWH=path or keep the default next to this
-#     script;
+#     script.
 #   docker/snp/*.snp - retail SNP files, committed here.
 #
 #   BASE, TAG, SC_DOCKER, STARCRAFT_ZIP - overrides.
@@ -47,7 +47,7 @@ done
 # the current rootless daemon will not pass through: the first RUN as a
 # non-root image user then dies with "libc.so.6: Permission denied".
 # --no-cache sidesteps such a poisoned cache without pruning it for
-# every other build; also the way to force a verifiably clean rebuild.
+# every other build. Also the way to force a verifiably clean rebuild.
 CACHE_FLAGS=()
 ((NOCACHE)) && CACHE_FLAGS=(--no-cache)
 

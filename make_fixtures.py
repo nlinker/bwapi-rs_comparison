@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-# the bwapi-rs checkout next to this repo; its tests/data is the source
+# the bwapi-rs checkout next to this repo. Its tests/data is the source
 # of the race-independent answers the live game cannot regenerate
 BWAPI_RS = COMPARISON.parent / "bwapi-rs"
 DATA = BWAPI_RS / "crates" / "sdk" / "tests" / "data"

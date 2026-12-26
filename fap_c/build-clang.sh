@@ -2,7 +2,7 @@
 
 # fap_c is built with Clang targeting the Microsoft C++ ABI, the same
 # toolchain as bot_c (see ../bot_c/build-clang.sh and docs/read/25).
-# Target: i686-pc-windows-msvc; FAP itself is header-only.
+# Target: i686-pc-windows-msvc, FAP itself is header-only.
 
 set -euo pipefail
 

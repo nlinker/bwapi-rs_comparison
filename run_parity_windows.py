@@ -31,11 +31,11 @@ from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
 # portable: override per host (docker, CI), the defaults are the D:\scai layout.
-# The maps live with the game, under SCBW_DIR/maps/allmaps; sync_maps.py
+# The maps live with the game, under SCBW_DIR/maps/allmaps. sync_maps.py
 # mirrors bwapi-rs/maps (the canonical repo copy) into them.
 SCBW = Path(os.environ.get("SCBW_DIR", COMPARISON.parent / "scbw"))
 MAPS_ROOT = SCBW / "maps" / "allmaps"
-# the template every combo copies into tmp/ under a random name; the copy
+# the template every combo copies into tmp/ under a random name. The copy
 # is deleted after a successful run, kept for post-mortem on a give-up
 WORKER_TEMPLATE = COMPARISON / "worker_template"
 TMP_ROOT = COMPARISON / "tmp"
@@ -44,7 +44,7 @@ BWH = COMPARISON / "bwh.exe"
 OUT_DIR = COMPARISON / "output_maps"
 
 # The artifact names each bot produces inside its bwapi-data. race_file
-# marks the per-race bweb dump; bots without it are race-independent.
+# marks the per-race bweb dump, bots without it are race-independent.
 BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
     "bot_rs": {
@@ -77,10 +77,10 @@ RACE_FILE = {"zerg": "bweb.zerg.txt", "terran": "bweb.terran.txt",
 MAX_FRAMES = 500
 RUN_TIMEOUT = 120
 # BWAPI itself exits through an access violation after a finished dump on
-# some runs (the same fault offset every time, both bots); with every
+# some runs (the same fault offset every time, both bots). With every
 # artifact collected such a combo counts as done
 TEARDOWN_CRASH = 0xC0000005
-ATTEMPTS = 5
+ATTEMPTS = 3
 
 print_lock = threading.Lock()
 queue_lock = threading.Lock()
@@ -140,7 +140,7 @@ def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
     text = re.sub(r"(?m)^ai=.*$", lambda m: f"ai={dll}", text, count=1)
     ini.write_text(text, encoding="utf-8", newline="\n")
 
-    # bot_rs renders the overlay PNGs only with DRAW_MAP_OVERLAYS set;
+    # bot_rs renders the overlay PNGs only with DRAW_MAP_OVERLAYS set.
     # both bots print the map's group-qualified name from PARITY_MAP
     env = dict(os.environ, BWAPI_CONFIG_INI=str(ini),
                DRAW_MAP_OVERLAYS="1",
@@ -202,7 +202,7 @@ def done(bot: str, dst: Path, race_key: str) -> bool:
 # The sdk test fixtures: a full bot_rs run (all races, no filter) ends
 # with merging the per-race fixture dumps into the input.txt files the
 # sdk tests replay - the race-independent head of one race, then the
-# start section of each race; the head must be the same in all three.
+# start section of each race. The head must be the same in all three.
 FIXTURE_DATA = COMPARISON.parent / "bwapi-rs" / "crates" / "sdk" / "tests" / "data"
 FIXTURE_RACES = ("terran", "zerg", "protoss")
 
@@ -274,7 +274,7 @@ def worker_loop(jobs: list[tuple], results: dict) -> None:
                 meta["attempts"] = attempt
                 missing = collect(worker, meta, dst)
                 if not missing:
-                    # the artifacts decide; BWAPI itself walks into an
+                    # the artifacts decide. BWAPI itself walks into an
                     # access violation on the way out of some runs
                     if meta["exit"] == TEARDOWN_CRASH:
                         say(f"TEARDOWN {name}/{bot}-{race_key}: dump "

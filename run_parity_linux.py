@@ -39,7 +39,7 @@ COMPARISON = Path(__file__).resolve().parent
 # mounted into the container - no sync_maps step on Linux.
 MAPS_ROOT = Path(os.environ.get("BWAPI_RS_MAPS",
                                 COMPARISON.parent / "bwapi-rs" / "maps"))
-# the template every combo copies into tmp/ under a random name; the copy
+# the template every combo copies into tmp/ under a random name. The copy
 # is mounted into the container, deleted after a successful run, kept for
 # post-mortem on a give-up
 WORKER_TEMPLATE = COMPARISON / "worker_template"
@@ -55,7 +55,7 @@ BWH = f"{GAME_DIR}/bwh.exe"
 IMAGE = os.environ.get("PARITY_IMAGE", "starcraft:single")
 
 # The artifact names each bot produces inside its bwapi-data. race_file
-# marks the per-race bweb dump; bots without it are race-independent.
+# marks the per-race bweb dump, bots without it are race-independent.
 BOTS = {
     # the Rust port: fresh dll, renders overlays + the bweb dump
     "bot_rs": {
@@ -66,7 +66,7 @@ BOTS = {
         "race_file": True,
     },
     # the pristine upstream BWEM+BWEB dump bot: the dump and the same
-    # overlay PNGs (DRAW_MAP_OVERLAYS); built with clang in the MSVC ABI
+    # overlay PNGs (DRAW_MAP_OVERLAYS). Built with clang in the MSVC ABI
     # (docs/read/25), Release/ is the same sources under MSVC on Windows
     "bot_c": {
         "dll": "bot_c.dll",
@@ -91,10 +91,10 @@ MAX_FRAMES = 500
 # so the per-combo budget is wider than the Windows one
 RUN_TIMEOUT = 300
 # BWAPI itself exits through an access violation after a finished dump on
-# some runs (the same fault offset every time, both bots); with every
+# some runs (the same fault offset every time, both bots). With every
 # artifact collected such a combo counts as done
 TEARDOWN_CRASH = 0xC0000005
-ATTEMPTS = 5
+ATTEMPTS = 3
 
 print_lock = threading.Lock()
 queue_lock = threading.Lock()
@@ -158,7 +158,7 @@ def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
     ini.write_text(text, encoding="utf-8", newline="\n")
 
     rel = map_path.relative_to(MAPS_ROOT).as_posix()
-    # bot_rs renders the overlay PNGs only with DRAW_MAP_OVERLAYS set;
+    # bot_rs renders the overlay PNGs only with DRAW_MAP_OVERLAYS set.
     # both bots print the map's group-qualified name from PARITY_MAP
     env = {
         "DISPLAY": ":1",
@@ -190,7 +190,7 @@ def run_combo(worker: Path, bot: str, race_key: str, map_path: Path,
 
     started = time.monotonic()
     try:
-        # the outer timeout kills the docker client; the container then
+        # the outer timeout kills the docker client. The container then
         # still runs to its own --max-frames exit and --rm reaps it
         proc = subprocess.run(cmd, capture_output=True, text=True,
                               timeout=timeout + 60)
@@ -244,7 +244,7 @@ def done(bot: str, dst: Path, race_key: str) -> bool:
 # The sdk test fixtures: a full bot_rs run (all races, no filter) ends
 # with merging the per-race fixture dumps into the input.txt files the
 # sdk tests replay - the race-independent head of one race, then the
-# start section of each race; the head must be the same in all three.
+# start section of each race. The head must be the same in all three.
 FIXTURE_DATA = COMPARISON.parent / "bwapi-rs" / "crates" / "sdk" / "tests" / "data"
 FIXTURE_RACES = ("terran", "zerg", "protoss")
 
@@ -316,7 +316,7 @@ def worker_loop(jobs: list[tuple], results: dict) -> None:
                 meta["attempts"] = attempt
                 missing = collect(worker, meta, dst)
                 if not missing:
-                    # the artifacts decide; BWAPI itself walks into an
+                    # the artifacts decide. BWAPI itself walks into an
                     # access violation on the way out of some runs
                     if meta["exit"] == TEARDOWN_CRASH:
                         say(f"TEARDOWN {name}/{bot}-{race_key}: dump "

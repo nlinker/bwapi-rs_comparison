@@ -5,8 +5,8 @@
 #   - the game files of the base are the ICCUP install (davechurchill.ca
 #     Starcraft_1161.zip): its SNP patches touch the game code BWAPI
 #     walks into by hardcoded offsets, so the retail SNP files vendored
-#     next to this dockerfile overlay them (lesson 71, docs/read/19);
-#   - bwh.exe is our bwheadless fork: --single and --max-frames;
+#     next to this dockerfile overlay them (lesson 71, docs/read/19).
+#   - bwh.exe is our bwheadless fork: --single and --max-frames.
 #   - the wine prefix is built by the starcraft user while the gauntlet
 #     runs the container as root (lesson 68): wine >= 11 refuses a
 #     foreign-owned prefix ("not owned by you"), so the prefix is
