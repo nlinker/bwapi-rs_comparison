@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+
+# Builds every project the Linux parity gauntlet needs: the C++ dumpers
+# (bot_c, fap_c) with clang in the MSVC ABI, the Rust ones (bot_rs, bwh)
+# with cargo-xwin. After this only `python3 run_parity_linux.py` is left
+# to run. One-time toolchain setup: docs/read/25 (clang-22 + xwin splat
+# at ~/toolchains/xwin, cargo-xwin, the rustup target for the pinned
+# toolchain).
+
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+# bwapi-rs: the vendored BWAPI tree the C++ bots compile against and
+# the crates bot_rs links by path
+if [ ! -d "../bwapi-rs/crates/bwapi/vendor/bwapi/bwapi/BWAPILIB/Source" ]; then
+    echo "ERROR: no bwapi-rs checkout at ../bwapi-rs" >&2
+    exit 1
+fi
+if [ ! -f "../bwheadless-rs/Cargo.toml" ]; then
+    echo "ERROR: no bwheadless-rs checkout at ../bwheadless-rs" >&2
+    exit 1
+fi
+if [ ! -d "$HOME/toolchains/xwin" ]; then
+    echo "ERROR: no xwin splat at ~/toolchains/xwin (docs/read/25)" >&2
+    exit 1
+fi
+command -v clang-22 > /dev/null \
+    || { echo "ERROR: clang-22 missing (docs/read/25)" >&2; exit 1; }
+
+RUSTUP="${RUSTUP:-$HOME/.cargo/bin/rustup}"
+[ -x "$RUSTUP" ] || RUSTUP="$(command -v rustup || true)"
+[ -n "$RUSTUP" ] || { echo "ERROR: rustup missing" >&2; exit 1; }
+
+CARGO="${CARGO:-$HOME/.cargo/bin/cargo}"
+[ -x "$CARGO" ] || CARGO="$(command -v cargo || true)"
+[ -n "$CARGO" ] || { echo "ERROR: cargo missing" >&2; exit 1; }
+"$CARGO" xwin --version > /dev/null 2>&1 \
+    || { echo "ERROR: cargo-xwin missing (docs/read/25)" >&2; exit 1; }
+
+# rustup target for the toolchain a project pins (or the default)
+target_add() {
+    local channel
+    channel="$(sed -n 's/^channel *= *"\(.*\)".*/\1/p' \
+        "$1/rust-toolchain.toml" 2>/dev/null || true)"
+    if [ -n "$channel" ]; then
+        "$RUSTUP" target add --toolchain "$channel" i686-pc-windows-msvc
+    else
+        "$RUSTUP" target add i686-pc-windows-msvc
+    fi
+}
+
+echo "[1/4] bot_c (clang i686-pc-windows-msvc)"
+bash bot_c/build-clang.sh
+
+echo "[2/4] fap_c (clang i686-pc-windows-msvc)"
+bash fap_c/build-clang.sh
+
+echo "[3/4] bot_rs (cargo xwin)"
+(
+    cd bot_rs
+    target_add .
+    # the known typeNames warning is an error under the bwapi crate's -WX
+    CXXFLAGS="-Wno-undefined-var-template" \
+        "$CARGO" xwin build --target i686-pc-windows-msvc --release --xwin-arch x86
+)
+
+echo "[4/4] bwh (cargo xwin)"
+(
+    cd ../bwheadless-rs
+    target_add .
+    "$CARGO" xwin build --target i686-pc-windows-msvc --release --xwin-arch x86
+)
+cp ../bwheadless-rs/target/i686-pc-windows-msvc/release/bwh.exe bwh.exe
+
+for f in bot_c/build-clang/bot_c.dll fap_c/build-clang/fap_c.dll \
+         bot_rs/target/i686-pc-windows-msvc/release/bot_rs.dll bwh.exe \
+         worker_template/bwapi-data/BWAPI.dll; do
+    if [ ! -f "$f" ]; then
+        echo "ERROR: missing $f" >&2
+        exit 1
+    fi
+done
+
+echo
+echo "All built. Run: python3 run_parity_linux.py"
+echo "Note: the docker image carries its own bwh.exe - rebuild it with"
+echo "build-docker.sh if you changed the launcher."

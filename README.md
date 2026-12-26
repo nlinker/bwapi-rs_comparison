@@ -11,6 +11,19 @@ https://github.com/nlinker/bwapi-rs/tree/sdk
 
 ## Build bots
 
+The one-shot scripts build everything the gauntlet needs - bot_c, fap_c
+(C++), bot_rs and the bwh launcher (Rust) - after which only the parity
+run is left:
+
+```
+build_windows.bat     # Windows: MSVC + cargo, i686-pc-windows-msvc
+bash build_linux.sh   # Linux: clang-xwin + cargo-xwin (docs/read/25)
+```
+
+Both check the `../bwapi-rs` checkout (the vendored BWAPI tree the C++
+bots compile against, the crates bot_rs links by path) first and verify
+every artifact at the end.
+
 ### Windows
 
 Global build dependencies:
