@@ -31,7 +31,9 @@ if [ ! -d "$HOME/toolchains/xwin" ]; then
     exit 1
 fi
 command -v clang-22 > /dev/null \
-    || { echo "ERROR: clang-22 missing (docs/read/25)" >&2; exit 1; }
+    || { echo "ERROR: clang-22 missing - from the llvm apt repo" >&2
+         echo "  (apt.llvm.org), then apt install clang-22 lld-22" >&2
+         exit 1; }
 
 RUSTUP="${RUSTUP:-$HOME/.cargo/bin/rustup}"
 [ -x "$RUSTUP" ] || RUSTUP="$(command -v rustup || true)"
