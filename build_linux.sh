@@ -65,8 +65,9 @@ echo "[3/4] bot_rs (cargo xwin)"
 (
     cd bot_rs
     target_add .
-    # the known typeNames warning is an error under the bwapi crate's -WX
-    CXXFLAGS="-Wno-undefined-var-template" \
+    # known benign warnings of the vendored BWAPI under the bwapi crate's
+    # -WX: the typeNames comdat and the deprecated implicit copy ctor
+    CXXFLAGS="-Wno-undefined-var-template -Wno-deprecated-copy-with-user-provided-copy" \
         "$CARGO" xwin build --target i686-pc-windows-msvc --release --xwin-arch x86
 )
 
