@@ -84,12 +84,14 @@ else
         unzip -tq "$LOCAL/starcraft.zip" > /dev/null
     fi
 
-    # the chain of sc-docker (their build_images.sh, minus play):
-    # wine -> bwapi -> java, then the game layer over the unpacked zip
+    # the chain of sc-docker (their build_images.sh): wine -> bwapi ->
+    # play -> java, then the game layer over the unpacked zip. java
+    # builds FROM starcraft:play, so play cannot be skipped.
     BUILD_ARGS="--build-arg BOT_UID=${BOT_UID:-2001} --build-arg STARCRAFT_UID=${STARCRAFT_UID:-$(id -u)}"
     (cd "$SC_DOCKER/docker" \
         && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/wine.dockerfile  -t starcraft:wine  . \
         && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/bwapi.dockerfile -t starcraft:bwapi . \
+        && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/play.dockerfile  -t starcraft:play  . \
         && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f dockerfiles/java.dockerfile  -t starcraft:java  .)
     (cd "$LOCAL" && docker build ${CACHE_FLAGS[@]+"${CACHE_FLAGS[@]}"} $BUILD_ARGS -f game.dockerfile -t "$BASE" .)
 fi

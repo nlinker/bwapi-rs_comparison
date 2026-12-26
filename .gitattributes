@@ -1,0 +1,4 @@
+# bash runs on the Linux host: ship these with LF endings whatever the
+# Windows checkout does elsewhere
+*.sh text eol=lf
+*.bat text eol=lf
