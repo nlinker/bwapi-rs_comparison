@@ -26,7 +26,8 @@ if [ ! -f "../bwheadless-rs/Cargo.toml" ]; then
     exit 1
 fi
 if [ ! -d "$HOME/toolchains/xwin" ]; then
-    echo "ERROR: no xwin splat at ~/toolchains/xwin (docs/read/25)" >&2
+    echo "ERROR: no xwin splat at ~/toolchains/xwin" >&2
+    echo "  cargo xwin --accept-license --arch x86 splat --output ~/toolchains/xwin" >&2
     exit 1
 fi
 command -v clang-22 > /dev/null \
