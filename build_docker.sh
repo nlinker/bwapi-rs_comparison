@@ -80,9 +80,10 @@ else
             curl -fSL "$ZIP_URL" -o "$LOCAL/starcraft.zip"
         fi
     fi
-    # game.dockerfile unzips as USER starcraft: a 600 zip from cp -p or a
-    # manual download stays 600 in the layer and kills that RUN
-    chmod 644 "$LOCAL/starcraft.zip"
+    # game.dockerfile unzips as USER starcraft: files COPYed into the
+    # layer keep their source mode, and a 600 zip or player file (cp -p,
+    # a manual download) kills that RUN with Permission denied
+    chmod 644 "$LOCAL/starcraft.zip" "$LOCAL"/player.*
     if command -v unzip > /dev/null; then
         unzip -tq "$LOCAL/starcraft.zip" > /dev/null
     fi
