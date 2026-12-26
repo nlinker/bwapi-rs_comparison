@@ -12,9 +12,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # bwapi-rs: the vendored BWAPI tree the C++ bots compile against and
-# the crates bot_rs links by path
-if [ ! -d "../bwapi-rs/crates/bwapi/vendor/bwapi/bwapi/BWAPILIB/Source" ]; then
-    echo "ERROR: no bwapi-rs checkout at ../bwapi-rs" >&2
+# the crates bot_rs links by path. A fresh clone skips its submodule
+# (crates/bwapi/vendor/bwapi), a plain checkout dir is not enough
+BWAPI_VENDOR="../bwapi-rs/crates/bwapi/vendor/bwapi/bwapi/BWAPILIB/Source"
+if [ ! -d "$BWAPI_VENDOR" ]; then
+    echo "ERROR: missing $BWAPI_VENDOR" >&2
+    echo "  a bwapi-rs clone without its submodule - run" >&2
+    echo "  git submodule update --init in ../bwapi-rs" >&2
     exit 1
 fi
 if [ ! -f "../bwheadless-rs/Cargo.toml" ]; then
