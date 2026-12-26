@@ -1,5 +1,5 @@
 """Compares the collected dumps of the parity bots, bot_rs against the bot_c
-reference, over the results tree of parity_run.py.
+reference, over the results tree of run_parity_windows.py.
 
 Nothing is launched: every map directory of output_maps/ holds the three race
 dumps of each bot, and the text files are diffed line by line. Combos that

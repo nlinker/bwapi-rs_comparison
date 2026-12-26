@@ -69,7 +69,7 @@ After that the Rust equivalent `bot_rs` runs and dumps the same
 files through its port, and the results are compared:
 
 ```
-python parity_run.py                 # run all combos, N workers (worker01 is the template worker)
+python run_parity_windows.py                 # run all combos, N workers (worker_template copies)
 python run_comparison.py             # diff the collected dumps of bot_rs against the bot_c reference
 python png_diff.py                   # pixel-diff the overlay PNGs (encoders differ, pixels must not)
 ```
