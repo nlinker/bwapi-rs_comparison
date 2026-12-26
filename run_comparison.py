@@ -13,6 +13,7 @@ classification:
 
     python run_comparison.py               # all maps
     python run_comparison.py Benzene       # maps whose path matches
+    python run_comparison.py --maps output_maps_5aadc2c3   # another results tree
 """
 
 import argparse
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 COMPARISON = Path(__file__).resolve().parent
-OUT_DIR = COMPARISON / "output_maps"
+DEFAULT_DIR = COMPARISON / "output_maps"
 RACES = ("terran", "zerg", "protoss")
 BOTS = ("bot_c", "bot_rs")
 
@@ -77,13 +78,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filter", nargs="?", default="",
                         help="maps whose path contains this, case-insensitive")
+    parser.add_argument("--maps", type=Path, default=DEFAULT_DIR,
+                        help="results tree to compare (default: output_maps)")
     args = parser.parse_args()
+    OUT_DIR = args.maps.resolve()
 
     maps = sorted(d for d in OUT_DIR.rglob("*")
                   if d.is_dir() and any((d / f"bot_c-{r}").is_dir() for r in RACES))
     if args.filter:
         maps = [d for d in maps if args.filter.lower()
                 in d.relative_to(OUT_DIR).as_posix().lower()]
+
+    if not maps:
+        print(f"no map results under {OUT_DIR}"
+              + (f" match {args.filter!r}" if args.filter else ""))
+        return 1
 
     problems = {}
     for map_dir in maps:
