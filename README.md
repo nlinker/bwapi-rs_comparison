@@ -36,7 +36,8 @@ cargo-xwin (one-time setup in docs/read/25), docker, checkouts at
 
 ```
 bash build_linux.sh              # bot_c, fap_c (clang-xwin) + bot_rs, bwh (cargo-xwin)
-bash build_docker.sh             # starcraft:single (once, or after a bwh change)
+bash build_docker.sh             # starcraft:single, the full chain from scratch
+                                  # (--shallow: starcraft:game already exists)
 python3 run_parity_linux.py      # a container per combo -> output_maps/
 python3 run_comparison.py        # diff bot_rs against the bot_c reference
 python3 png_diff.py              # pixel-diff overlay PNGs (pip install pillow)
